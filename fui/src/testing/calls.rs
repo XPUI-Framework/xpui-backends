@@ -62,6 +62,30 @@ pub enum Call {
         /// The other end's y.
         y2: i32,
     },
+    /// A filled rounded rect.
+    Shape {
+        /// Left edge.
+        x: i32,
+        /// Top edge.
+        y: i32,
+        /// Width.
+        w: i32,
+        /// Height.
+        h: i32,
+        /// Corner radius, 0 for square.
+        radius: i32,
+        /// The ink tag: 0 ink, 1 background.
+        ink: u8,
+    },
+    /// A line of text in an ink other than the default.
+    InkText {
+        /// The string as it crossed.
+        text: String,
+        /// The style tag.
+        style: u8,
+        /// The ink tag.
+        ink: u8,
+    },
     /// A dithered fill; the rect is not recorded.
     Dither {
         /// Which checkerboard parity took ink.

@@ -12,7 +12,7 @@
 //! - a font this build compiled out must draw nothing rather than substituting
 
 use xpui::host::{
-    Canvas, Chrome, FontId, FontRole, FontStyle, Hint, IconRef, RowField, TextMetrics,
+    Canvas, Chrome, FontId, FontRole, FontStyle, Hint, IconRef, Ink, RowField, Shape, TextMetrics,
 };
 use xpui::{Point, Rect, Size};
 use xpui_fui::testing::{self, Call};
@@ -431,4 +431,72 @@ fn a_repaint_request_reaches_the_panel() {
     let backend = backend();
     backend.request_update();
     assert_eq!(testing::calls(), vec![Call::RequestUpdate]);
+}
+
+// -- shapes ----------------------------------------------------------------
+
+/// The shim takes a rounded fill, so a capsule and a circle cross as the rect
+/// and radius `Shape::fit` gives, and ink and paper as their tags.
+#[test]
+fn every_fill_crosses_as_a_rounded_rect_and_an_ink_tag() {
+    let backend = backend();
+    let rect = Rect::new(10, 20, 100, 40);
+    backend.fill_shape(rect, Shape::Capsule, Ink::Black);
+    backend.fill_shape(rect, Shape::Circle, Ink::Black);
+    backend.fill_shape(rect, Shape::Rounded(6), Ink::White);
+    let font = backend.font(FontRole::Ui);
+    backend.draw_text_ink(Point::new(0, 0), "Go", font, FontStyle::Bold, Ink::White);
+
+    let shape = |x, w, radius, ink| Call::Shape {
+        x,
+        y: 20,
+        w,
+        h: 40,
+        radius,
+        ink,
+    };
+    assert_eq!(
+        testing::calls(),
+        vec![
+            shape(10, 100, 20, 0),
+            shape(40, 40, 20, 0),
+            shape(10, 100, 6, 1),
+            Call::InkText {
+                text: "Go".into(),
+                style: FontStyle::Bold as u8,
+                ink: 1
+            },
+        ]
+    );
+}
+
+/// What FreeInkUI would draw unlike the default canvas never crosses as a
+/// shape: grey (no honest 50% paint), a stroke (its hole keeps the outer
+/// radius), a wide line (odd brushes only), a triangle (its loop cannot reach
+/// the 16-bit limit), a radius past a byte, and a rect near that limit. Each
+/// is drawn as the default draws it, in rows the shim clips exactly.
+#[test]
+fn what_freeinkui_would_draw_differently_is_drawn_in_rows() {
+    let backend = backend();
+    let rect = Rect::new(10, 20, 30, 12);
+    backend.fill_shape(rect, Shape::Rounded(4), Ink::Grey);
+    backend.stroke_shape(rect, Shape::Capsule, 2, Ink::Black);
+    backend.draw_thick_line(Point::new(0, 0), Point::new(4, 2), 2, Ink::Black);
+    backend.fill_triangle(
+        Point::new(0, 0),
+        Point::new(6, 0),
+        Point::new(0, 40_000),
+        Ink::Black,
+    );
+    backend.fill_shape(Rect::new(0, 0, 600, 600), Shape::Circle, Ink::Black);
+    backend.fill_shape(Rect::new(-40_000, 0, 80_000, 32), Shape::Rect, Ink::Black);
+    let calls = testing::calls();
+    assert!(!calls.is_empty());
+    assert!(
+        calls.iter().all(|call| matches!(
+            call,
+            Call::Dither { light: true } | Call::Rect { .. } | Call::Line { .. }
+        )),
+        "{calls:?}"
+    );
 }

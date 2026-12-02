@@ -57,6 +57,21 @@ unsafe extern "C" {
     /// Adds ink on one checkerboard parity without clearing, so about half of
     /// whatever was behind survives.
     pub safe fn xpui_fui_scrim(x: i32, y: i32, w: i32, h: i32);
+    /// Fills a rect with every corner rounded to `radius`; `ink` is 0 ink, 1
+    /// background; grey is drawn by the Rust side in dithered rows.
+    pub safe fn xpui_fui_fill_shape(x: i32, y: i32, w: i32, h: i32, radius: i32, ink: u8);
+    /// [`xpui_fui_draw_text`] in `ink`.
+    ///
+    /// # Safety
+    /// As [`xpui_fui_draw_text`].
+    pub fn xpui_fui_draw_text_ink(
+        x: i32,
+        y: i32,
+        text: *const u8,
+        font_id: i32,
+        style: u8,
+        ink: u8,
+    );
     /// Confines drawing to a rect; a zero width or height lifts the clip.
     ///
     /// FreeInkUI has no clipping of its own, so the shim implements this

@@ -72,10 +72,10 @@ are irreducible under any framework: draw a string, draw a line, blit a bitmap.
 
 Two consequences:
 
-- **Clipping is the shim's own.** FreeInkUI has no clipping, so the clip is
-  enforced by windowing the `DisplayTarget` at the framebuffer rather than by
-  intercepting draws. That clips glyph pixels exactly, which rectangle
-  arithmetic cannot.
+- **Clipping is the `DisplayTarget`'s own, windowed.** The shim sets the
+  target's clip to the current one, so every pixel — glyphs and curves
+  included — is cut exactly, and also windows the target at the clip's rows,
+  so a fill never walks rows it cannot touch.
 - **This build ships no icons.** `xpui_fui_icon_size` returns 0 for every role,
   which the ABI defines as "reserve no space", and `xpui_fui_draw_icon` draws
   nothing. The Icons library is a separate opt-in (`FreeInkUIIcon.h`).

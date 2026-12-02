@@ -77,14 +77,14 @@ const fui::ThemeTokens& theme() {
 
 // -- the clip ----------------------------------------------------------------
 //
-// FreeInkUI has no clipping, so the clip is enforced by the framebuffer VIEW:
-// the windowed DisplayTarget starts at the clip's first row and its logical
-// frame ends at the clip's last row and right edge, so plot's own bounds check
-// drops everything above, below and to the right — glyph pixels included. The
-// left edge cannot be said that way, because moving the row pointer sideways
-// snaps to whole bytes; the primitives intersect their rects against it
-// instead, which is exact for fills and bitmaps, and text is confined to the
-// rect it was given.
+// The clip is enforced twice. The framebuffer VIEW: the windowed
+// DisplayTarget starts at the clip's first row and its logical frame ends at
+// the clip's last row and right edge, so a fill never walks rows it cannot
+// touch. And the target's own clip, set to the same rect in window
+// coordinates: plot tests it for every pixel, so the left edge — which the
+// view cannot say, since moving the row pointer sideways snaps to whole bytes
+// — cuts curves, glyphs and bitmaps exactly. Rect fills are also intersected
+// with it first, so they walk only what shows.
 
 bool clipping() { return g_clip.width > 0 && g_clip.height > 0; }
 
@@ -103,9 +103,13 @@ class Canvas {
   Canvas()
       : originY_(clipTop()),
         target_(g_framebuffer + static_cast<int32_t>(clipTop()) * g_stride, clipWindowWidth(), clipWindowHeight(),
-                fui::clampI16(g_stride), fui::Orientation::LandscapeCounterClockwise) {}
+                fui::clampI16(g_stride), fui::Orientation::LandscapeCounterClockwise) {
+    if (clipping()) target_.setClipRect(place(g_clip));
+  }
 
   fui::DisplayTarget& target() { return target_; }
+  // How far down the screen the window starts.
+  int16_t originY() const { return originY_; }
   const fui::DisplayTarget& target() const { return target_; }
 
   // Screen coordinates in, window coordinates out.
@@ -114,8 +118,21 @@ class Canvas {
   }
   fui::Rect place(const fui::Rect rect) const { return place(rect.x, rect.y, rect.width, rect.height); }
 
-  // The left edge of the clip, which the window cannot express. Exact for
-  // anything that fills a rect; empty when the rect falls outside entirely.
+  // A rect to fill, cut to the screen in 32 bits first: a rect wider than
+  // 16 bits would otherwise be clamped into one whose right edge wraps, and
+  // fill nothing. Window coordinates out, empty when nothing shows.
+  fui::Rect onScreen(const int32_t x, const int32_t y, const int32_t w, const int32_t h) const {
+    const int64_t left = x > 0 ? x : 0, top = y > 0 ? y : 0;
+    const int64_t right = int64_t{x} + w < g_width ? int64_t{x} + w : g_width;
+    const int64_t bottom = int64_t{y} + h < g_height ? int64_t{y} + h : g_height;
+    if (right <= left || bottom <= top) return fui::Rect{};
+    return place(static_cast<int32_t>(left), static_cast<int32_t>(top), static_cast<int32_t>(right - left),
+                 static_cast<int32_t>(bottom - top));
+  }
+
+  // A rect cut to the clip's left edge, so a fill walks only what shows; the
+  // target's clip would drop the rest pixel by pixel. Empty when the rect
+  // falls outside entirely.
   fui::Rect confine(fui::Rect rect) const {
     if (!clipping()) return rect;
     const int16_t left = g_clip.x > rect.x ? g_clip.x : rect.x;
@@ -169,18 +186,21 @@ fui::TextStyle textStyle(const fui::FontId slot, const uint8_t style) {
 // grays (LightGray is 25%, DarkGray 75%). `parity` is the SCREEN parity that
 // takes ink, so a pattern stays put no matter which rect asks for it — two
 // bands drawn at the same parity line up seam-free.
-fui::BitmapRef checkerboard(const fui::Rect rect, const int parity) {
+// `rect` is in the window, which starts `originY` rows down the screen.
+fui::BitmapRef checkerboard(const fui::Rect rect, const int parity, const int16_t originY) {
   static constexpr uint8_t kEven[] = {0x80, 0x40};  // ink where (x + y) is even
   static constexpr uint8_t kOdd[] = {0x40, 0x80};
   // Tiling is anchored to the rect, not the screen, so fold the rect's own
-  // offset into the choice of pattern.
-  const bool even = ((rect.x + rect.y + parity) & 1) == 0;
+  // offset on the SCREEN into the choice of pattern: a clip starting on an
+  // odd row must not flip it.
+  const bool even = ((rect.x + rect.y + originY + parity) & 1) == 0;
   return fui::BitmapRef{even ? kEven : kOdd, 2, 2, fui::BitmapFormat::BW1};
 }
 
-void tileCheckerboard(fui::DisplayTarget& target, const fui::Rect rect, const int parity) {
+void tileCheckerboard(fui::DisplayTarget& target, const fui::Rect rect, const int parity, const int16_t originY) {
   if (rect.empty()) return;
-  target.fill(rect, fui::Paint::bitmapFill(fui::BitmapFill{checkerboard(rect, parity), fui::BitmapMode::Tile}));
+  target.fill(rect,
+              fui::Paint::bitmapFill(fui::BitmapFill{checkerboard(rect, parity, originY), fui::BitmapMode::Tile}));
 }
 
 // -- chrome geometry ---------------------------------------------------------
@@ -269,6 +289,16 @@ bool popupRowRect(const PopupLayout& layout, const int32_t index, fui::Rect& out
 // prevent — it would silently blank every slot a screen did not name.
 const char* hintLabel(const uint8_t* label, const char* standard) { return label ? asText(label) : standard; }
 
+// -- shapes ------------------------------------------------------------------
+
+// The paint for an ink tag: 1 is the background, anything else ink. Grey is
+// never asked for: DisplayTarget's shapes have no 50% paint (a tiled bitmap
+// fill ignores the radius, and strokes, lines and triangles skip it), so the
+// Rust side draws grey in rows of `fill_rect_dither`.
+fui::Paint inkPaint(const uint8_t ink) { return fui::Paint::solid(ink == 1 ? fui::Color::White : fui::Color::Black); }
+
+uint8_t byteOf(const int32_t value) { return static_cast<uint8_t>(clampInt(value, 0, 255)); }
+
 }  // namespace
 
 extern "C" {
@@ -312,7 +342,7 @@ void xpui_fui_draw_text(const int32_t x, const int32_t y, const uint8_t* text, c
 void xpui_fui_fill_rect(const int32_t x, const int32_t y, const int32_t w, const int32_t h, const uint8_t black) {
   if (!attached()) return;
   Canvas canvas;
-  canvas.target().fill(canvas.confine(canvas.place(x, y, w, h)),
+  canvas.target().fill(canvas.confine(canvas.onScreen(x, y, w, h)),
                        fui::Paint::solid(black ? fui::Color::Black : fui::Color::White));
 }
 
@@ -336,11 +366,11 @@ void xpui_fui_fill_rect_dither(const int32_t x, const int32_t y, const int32_t w
                                const uint8_t light) {
   if (!attached()) return;
   Canvas canvas;
-  const fui::Rect rect = canvas.confine(canvas.place(x, y, w, h));
+  const fui::Rect rect = canvas.confine(canvas.onScreen(x, y, w, h));
   if (rect.empty()) return;
   // Clear first: a dither is a grey FILL, and whatever was under it is gone.
   canvas.target().fill(rect, fui::Paint::solid(fui::Color::White));
-  tileCheckerboard(canvas.target(), rect, light ? 1 : 0);
+  tileCheckerboard(canvas.target(), rect, light ? 1 : 0, canvas.originY());
 }
 
 void xpui_fui_scrim(const int32_t x, const int32_t y, const int32_t w, const int32_t h) {
@@ -348,7 +378,32 @@ void xpui_fui_scrim(const int32_t x, const int32_t y, const int32_t w, const int
   Canvas canvas;
   // No clear, deliberately: half the pixels keep whatever was there, so the
   // region greys down with its content still readable underneath.
-  tileCheckerboard(canvas.target(), canvas.confine(canvas.place(x, y, w, h)), 0);
+  tileCheckerboard(canvas.target(), canvas.confine(canvas.onScreen(x, y, w, h)), 0, canvas.originY());
+}
+
+void xpui_fui_fill_shape(const int32_t x, const int32_t y, const int32_t w, const int32_t h, const int32_t radius,
+                         const uint8_t ink) {
+  if (!attached()) return;
+  Canvas canvas;
+  // A square fill is cut first, like any rect fill; a rounded one is drawn
+  // whole, its corners where they belong, and the target's clip cuts it.
+  const fui::Rect placed = canvas.place(x, y, w, h);
+  const fui::Rect rect = radius > 0 ? placed : canvas.confine(canvas.onScreen(x, y, w, h));
+  if (rect.empty()) return;
+  canvas.target().fill(rect, inkPaint(ink), byteOf(radius), fui::CornersAll);
+}
+
+void xpui_fui_draw_text_ink(const int32_t x, const int32_t y, const uint8_t* text, const int32_t fontId,
+                            const uint8_t style, const uint8_t ink) {
+  fui::FontId slot;
+  if (!attached() || !text || !slotFor(fontId, slot)) return;
+
+  Canvas canvas;
+  fui::TextStyle textStyle_ = textStyle(slot, style);
+  // Grey text has no legible pattern, so it draws in ink.
+  textStyle_.color = ink == 1 ? fui::Color::White : fui::Color::Black;
+  const fui::Size size = canvas.target().measureText(slot, asText(text), textStyle_);
+  canvas.target().text(canvas.place(x, y, size.width, canvas.target().lineHeight(slot)), asText(text), textStyle_);
 }
 
 void xpui_fui_set_clip(const int32_t x, const int32_t y, const int32_t w, const int32_t h) {
@@ -406,6 +461,8 @@ int32_t xpui_fui_font(const uint8_t role) {
       return fui::FONT_SLOT_SMALL + 1;
     case 2:
       return SLOT_READING + 1;
+    case 3:
+      return fui::FONT_SLOT_TITLE + 1;
     default:
       return 0;
   }

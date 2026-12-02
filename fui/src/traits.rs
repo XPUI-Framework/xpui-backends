@@ -14,6 +14,7 @@ impl<P: Platform> TextMetrics for Backend<P> {
             FontRole::Ui => 0,
             FontRole::UiSmall => 1,
             FontRole::Reader => 2,
+            FontRole::Title => 3,
         }))
     }
 

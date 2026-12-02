@@ -10,6 +10,7 @@
 //! `cpp/README.md`.
 
 mod calls;
+mod shapes;
 mod stubs;
 
 pub use calls::{Call, calls, reset};

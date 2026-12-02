@@ -76,15 +76,17 @@ both out of its comparison.
 | `xpui_fui::raw::xpui_fui_draw_line` | A one-pixel line in ink, both ends included. | `safe` |
 | `xpui_fui::raw::xpui_fui_fill_rect_dither` | Fills with a 50% dither, clearing first, which reads as grey on one bit. | `safe` |
 | `xpui_fui::raw::xpui_fui_scrim` | Adds ink on one checkerboard parity without clearing, so about half of whatever was behind survives. | `safe` |
+| `xpui_fui::raw::xpui_fui_fill_shape` | Fills a rect with every corner rounded to `radius`; `ink` is 0 ink, 1 background; grey is drawn by the Rust side in dithered rows. | `safe` |
+| `xpui_fui::raw::xpui_fui_draw_text_ink` | `xpui_fui_draw_text` in `ink`. | `unsafe`: as `xpui_fui_draw_text` |
 | `xpui_fui::raw::xpui_fui_set_clip` | Confines drawing to a rect; a zero width or height lifts the clip. | `safe` |
 | `xpui_fui::raw::xpui_fui_draw_image` | Draws a 1-bpp bitmap. | `unsafe`: `bitmap` points at `(w + 7) / 8 * h` readable bytes |
 | `xpui_fui::raw::xpui_fui_draw_icon` | Draws the icon for `role` with its top-left corner at `x`, `y`, at the size `xpui_fui_icon_size` answers. | `safe` |
 | `xpui_fui::raw::xpui_fui_icon_size` | Edge length the host would actually draw, or 0 when it ships nothing. | `safe` |
 
 A bitmap is row-major, MSB first, `(w + 7) / 8` bytes per row, and **bit 0 is
-ink**, inverted from the framebuffer's convention. FreeInkUI has no clipping of
-its own, so the shim implements `xpui_fui_set_clip` over the framebuffer, which
-clips glyph pixels exactly. This build ships no icons: `xpui_fui_icon_size`
+ink**, inverted from the framebuffer's convention. `xpui_fui_set_clip` sets the
+`DisplayTarget`'s own clip, which cuts every pixel exactly, glyphs and curves
+included. This build ships no icons: `xpui_fui_icon_size`
 answers `0`, which reserves no space.
 
 ## Fonts

@@ -1,12 +1,35 @@
 //! Painting: every primitive `xpui` asks a backend for, forwarded to the shim.
 
-use xpui::host::{Canvas, FontId, FontStyle, IconRef};
+use xpui::host::{Canvas, FontId, FontStyle, IconRef, Ink, Shape, raster};
 use xpui::{Point, Rect, Size};
 
 use crate::backend::Backend;
 use crate::marshal::as_c;
 use crate::platform::Platform;
 use crate::raw;
+
+/// The ABI's tag for an ink the shim paints itself: 0 ink, 1 paper.
+fn ink_tag(ink: Ink) -> u8 {
+    u8::from(ink == Ink::White)
+}
+
+/// Whether the shim's rounded fill draws this as the default canvas does:
+/// ink or paper (FreeInkUI has no honest 50% paint for a curve), a radius
+/// that fits its byte, and a rect well inside its 16-bit coordinates.
+/// Everything else, and every stroke, wide line and triangle, the default
+/// draws in rows of `fill_rect`, which the shim clips exactly: FreeInkUI's
+/// own stroke keeps the outer radius for its hole, its line brush is odd
+/// widths only, and its triangle loop cannot reach the 16-bit limit.
+fn native(area: Rect, radius: i32, ink: Ink) -> bool {
+    const FAR: i32 = 16_000;
+    let inside = |v: i32| (-FAR..=FAR).contains(&v);
+    ink != Ink::Grey
+        && radius <= 255
+        && inside(area.x())
+        && inside(area.y())
+        && area.width() <= FAR
+        && area.height() <= FAR
+}
 
 impl<P: Platform> Canvas for Backend<P> {
     fn screen_size(&self) -> Size {
@@ -97,5 +120,38 @@ impl<P: Platform> Canvas for Backend<P> {
 
     fn icon_size(&self, icon: IconRef) -> i32 {
         raw::xpui_fui_icon_size(icon.kind, icon.variant, icon.size)
+    }
+
+    fn fill_shape(&self, rect: Rect, shape: Shape, ink: Ink) {
+        let (area, radius) = shape.fit(rect);
+        if !native(area, radius, ink) {
+            return raster::fill_shape(self, rect, shape, ink);
+        }
+        raw::xpui_fui_fill_shape(
+            area.x(),
+            area.y(),
+            area.width(),
+            area.height(),
+            radius,
+            ink_tag(ink),
+        );
+    }
+
+    fn draw_text_ink(&self, origin: Point, text: &str, font: FontId, style: FontStyle, ink: Ink) {
+        if !font.is_available() {
+            return;
+        }
+        let text = as_c(text);
+        // Safety: `text` is NUL-terminated and outlives the call.
+        unsafe {
+            raw::xpui_fui_draw_text_ink(
+                origin.x,
+                origin.y,
+                text.as_ptr().cast(),
+                font.0,
+                style as u8,
+                ink_tag(ink),
+            )
+        }
     }
 }

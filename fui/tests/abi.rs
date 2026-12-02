@@ -91,12 +91,15 @@ fn the_drawing_abi_agrees_with_its_rust_declarations() {
 #[test]
 fn the_drawing_abi_agrees_with_its_host_doubles() {
     let (header, header_path) = own("cpp/xpui_fui.h");
-    let (rust, _) = own("src/testing/stubs.rs");
+    // The doubles span two files, read as one: the shapes have their own.
+    let (stubs, _) = own("src/testing/stubs.rs");
+    let (shapes, _) = own("src/testing/shapes.rs");
+    let rust = stubs + &shapes;
 
     // The doubles are the file that rots quietly, because nothing calls them
     // until a test finally does.
     assert_agree(
-        "xpui_fui.h and src/testing/stubs.rs",
+        "xpui_fui.h and src/testing/{stubs,shapes}.rs",
         &signatures_from_c(&header, &header_path, &FUI),
         &signatures_from_rust(&rust, &FUI),
     );

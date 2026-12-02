@@ -61,6 +61,16 @@ void xpui_fui_fill_rect_dither(int32_t x, int32_t y, int32_t w, int32_t h, uint8
 // creep towards solid black.
 void xpui_fui_scrim(int32_t x, int32_t y, int32_t w, int32_t h);
 
+// A rounded fill and inked text. `ink` is 0 for ink, 1 for background; any
+// other value is ink. A shape is a rect with every corner rounded to
+// `radius`, 0 for square; the Rust side works out the radius for capsules and
+// circles. Both are cut exactly to the clip. The Rust side draws strokes,
+// wide lines, triangles and anything grey itself, in rows of the calls above,
+// as the default canvas does.
+void xpui_fui_fill_shape(int32_t x, int32_t y, int32_t w, int32_t h, int32_t radius, uint8_t ink);
+// `xpui_fui_draw_text`, in `ink`: background ink is light text on a dark fill.
+void xpui_fui_draw_text_ink(int32_t x, int32_t y, const uint8_t* text, int32_t font_id, uint8_t style, uint8_t ink);
+
 // Confines subsequent drawing to a rect. A zero width or height lifts it.
 // FreeInkUI has no clipping of its own, so this is the shim's own.
 void xpui_fui_set_clip(int32_t x, int32_t y, int32_t w, int32_t h);
@@ -80,7 +90,7 @@ int32_t xpui_fui_icon_size(uint16_t role, uint8_t variant, int32_t size);
 
 // -- fonts -------------------------------------------------------------------
 
-// `role`: 0 interface, 1 small interface, 2 the reading face.
+// `role`: 0 interface, 1 small interface, 2 the reading face, 3 display titles.
 //
 // Returns 0 when this build ships no such font — the caller then measures zero
 // and draws nothing, rather than substituting some other size. **0 is reserved

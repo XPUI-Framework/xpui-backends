@@ -10,7 +10,7 @@ use crate::raw::CellFn;
 ///
 /// # Safety
 /// `ptr` must be null or a valid NUL-terminated string.
-unsafe fn borrow(ptr: *const u8) -> Option<String> {
+pub(super) unsafe fn borrow(ptr: *const u8) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
