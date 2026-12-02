@@ -70,3 +70,74 @@ pub fn shim_compiles() -> Result<String, String> {
         Err("fui/cpp/xpui_fui.cpp does not compile".into())
     }
 }
+
+/// What the shim draws, pixel for pixel: `fui/cpp/tests/shim_checks.cpp`,
+/// built with the shim and FreeInkUI's own source, and run.
+pub fn shim_checks() -> Result<String, String> {
+    let Some(sdk) = cpp::freeink_include() else {
+        return cpp::skipped("FreeInkUI headers not found. Set FREEINK_SDK_INCLUDE.");
+    };
+    let source = sdk.join("../src/FreeInkUI.cpp");
+    let binary = std::env::temp_dir().join(format!("xpui-shim-checks-{}", std::process::id()));
+    let built = std::process::Command::new("clang++")
+        .args([
+            "-std=c++17",
+            "-fno-exceptions",
+            "-fno-rtti",
+            "-Wall",
+            "-Wextra",
+        ])
+        .arg(format!("-I{}", sdk.display()))
+        .args([
+            "-Ifui/cpp",
+            "fui/cpp/tests/shim_checks.cpp",
+            "fui/cpp/xpui_fui.cpp",
+        ])
+        .arg(&source)
+        .arg("-o")
+        .arg(&binary)
+        .status()
+        .map_err(|e| format!("clang++: {e}"))?;
+    if !built.success() {
+        return Err("fui/cpp/tests/shim_checks.cpp does not build".into());
+    }
+    let out = run_bounded(&binary, std::time::Duration::from_secs(60));
+    let _ = std::fs::remove_file(&binary);
+    let out = out?;
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).trim().to_string());
+    }
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    Err(if stderr.is_empty() {
+        format!("the checks stopped: {}", out.status)
+    } else {
+        stderr
+    })
+}
+
+/// Runs `binary`, killing it past `limit`: a check that loops forever fails
+/// the gate instead of hanging it.
+fn run_bounded(
+    binary: &std::path::Path,
+    limit: std::time::Duration,
+) -> Result<std::process::Output, String> {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(binary)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", binary.display()))?;
+    let start = std::time::Instant::now();
+    while child.try_wait().map_err(|e| e.to_string())?.is_none() {
+        if start.elapsed() > limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!(
+                "the checks ran past {} s, and were stopped",
+                limit.as_secs()
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    child.wait_with_output().map_err(|e| e.to_string())
+}

@@ -26,7 +26,7 @@ error or a corrupt call frame.
 ```
 
 ```text
-format · C++ format · file sizes · crates are tested · READMEs warn · prose is compiled · documented paths resolve · rustdoc links resolve · the reference mirrors rustdoc · documented commands resolve · the header's symbols are all defined · documented C++ compiles · lint · tests · doctests · the shim compiles · README sections · AGENTS.md · published crates deny missing_docs · comment blocks · comment narration
+format · C++ format · file sizes · crates are tested · READMEs warn · prose is compiled · documented paths resolve · rustdoc links resolve · the reference mirrors rustdoc · documented commands resolve · the header's symbols are all defined · documented C++ compiles · lint · tests · doctests · the shim compiles · the shim draws what it says · README sections · AGENTS.md · published crates deny missing_docs · comment blocks · comment narration
 ```
 
 There is no `all` mode; this list is the whole of it, and a last stage,
@@ -42,6 +42,10 @@ change is done, and read the real exit code.
   checker can read.
 - **`documented C++ compiles`** — every `cpp` fence in every page is compiled
   with the headers on the path.
+- **`the shim draws what it says`** — builds `fui/cpp/tests/shim_checks.cpp`
+  with the shim and FreeInkUI's `src/FreeInkUI.cpp`, and runs it: each check
+  draws into a framebuffer twice, by the call under test and by calls already
+  exact, and the buffers must match. It finds the SDK as the stage below does.
 - **`the shim compiles`** — `xpui_fui.cpp` against the FreeInkUI headers:
   `FREEINK_SDK_INCLUDE` when it is set, otherwise an unpinned sibling
   checkout [`docs/contributing.md`](docs/contributing.md) names; skips with a

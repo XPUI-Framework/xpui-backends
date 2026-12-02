@@ -202,6 +202,7 @@ fn main() -> ExitCode {
             Box::new(|| cargo::cargo(&["test", "--workspace", TEST_FEATURES, "--doc"])),
         ),
         ("the shim compiles", Box::new(shim::shim_compiles)),
+        ("the shim draws what it says", Box::new(shim::shim_checks)),
         (
             "README sections",
             Box::new(|| {

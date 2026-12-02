@@ -17,6 +17,10 @@ pub fn cargo(arguments: &[&str]) -> Result<String, String> {
 }
 
 /// [`cargo`], with `RUSTFLAGS` set for the build it starts.
+#[allow(
+    dead_code,
+    reason = "this file is shared; only the repositories that build a statically linked host call it"
+)]
 pub fn cargo_with_rustflags(rustflags: &str, arguments: &[&str]) -> Result<String, String> {
     let status = Command::new(env!("CARGO"))
         .args(arguments)
