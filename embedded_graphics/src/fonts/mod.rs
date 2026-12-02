@@ -122,6 +122,9 @@ impl Fonts {
             FontRole::Ui => self.ui,
             FontRole::UiSmall => self.ui_small,
             FontRole::Reader => self.reader,
+            // The largest face the set has: there is no fourth size to ask for.
+            FontRole::Title if self.reader > self.ui => self.reader,
+            FontRole::Title => self.ui,
         }
     }
 
@@ -144,13 +147,18 @@ impl Fonts {
 
     /// The tier an id refers to, or `None` for one this set never handed out.
     ///
-    /// Three integer comparisons rather than a search: only the three roles
+    /// Four integer comparisons rather than a search: only the four roles
     /// resolve to anything, so only their tiers can be asked about.
     pub fn tier_by_id(&self, id: FontId) -> Option<&'static Tier> {
-        [FontRole::Ui, FontRole::UiSmall, FontRole::Reader]
-            .into_iter()
-            .map(|role| self.tier(role))
-            .find(|tier| blend(tier.id, self.family) == id)
+        [
+            FontRole::Ui,
+            FontRole::UiSmall,
+            FontRole::Reader,
+            FontRole::Title,
+        ]
+        .into_iter()
+        .map(|role| self.tier(role))
+        .find(|tier| blend(tier.id, self.family) == id)
     }
 
     /// The font an id and style resolve to.

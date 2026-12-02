@@ -19,8 +19,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use xpui::screen::Screen;
 use xpui::{
-    App, Button, Hint, List, ListRow, Modal, NavigationScreen, ProgressBar, Scrim, ScrollView,
-    Section, Slider, Stepper, Text, Toggle, View, hstack, vstack,
+    App, Button, Hint, List, ListRow, Modal, NavigationScreen, ProgressBar, PushButton, Scrim,
+    ScrollView, Section, Slider, Stepper, Text, Toggle, View, hstack, vstack,
 };
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer as TestDisplay;
@@ -61,6 +61,22 @@ fn capture(backend: &'static Backend<TestDisplay>, name: &str) {
 }
 
 // -- screens ---------------------------------------------------------------
+
+/// A screen pushed over another, with a toolbar and a hint.
+struct Shelf;
+
+impl Screen for Shelf {
+    type Message = ();
+
+    fn body(&self) -> impl View<Self::Message> {
+        NavigationScreen::new(Text::new("Middlemarch"))
+            .title("Shelf 3")
+            .toolbar([PushButton::new("New Shelf", ()), PushButton::new("?", ())])
+            .hint("Tap a book to move it.")
+    }
+
+    fn update(&mut self, _message: ()) {}
+}
 
 struct Settings {
     hyphenation: bool,
@@ -128,7 +144,7 @@ impl Screen for Picker {
                 .push(ListRow::new("Size").value("16").on_tap(1)),
         )
         .title("Reading")
-        .overlay_if(
+        .cover_if(
             self.open,
             Modal::picker("Font", ["Serif", "Sans", "Mono"])
                 .selected(1)
@@ -204,11 +220,29 @@ fn settings_screen() {
     assert!(hints > 0, "the hint band has its four labels");
     assert!(between > header, "and the content is the bulk of the frame");
 
-    // The header's rule spans the panel, so the band's ink is not just a word.
-    assert!(
-        header > WIDTH as usize,
-        "the header drew its rule as well as its title ({header} pixels)"
-    );
+    // A root screen's bar is its title alone: no rule under it.
+    let rule = backend.with_display(|d| d.ink_in(0, 48, WIDTH, 1));
+    assert_eq!(rule, 0, "a root bar is not ruled");
+}
+
+/// A pushed screen: the way back, its title and a rule, two outlined toolbar
+/// buttons, and a hint over the content's bottom.
+#[test]
+fn pushed_screen() {
+    let _guard = serial();
+    let backend = install();
+    let mut app = App::new(Settings { hyphenation: true });
+    app.push(Shelf);
+    app.render();
+    capture(backend, "pushed");
+
+    // The 40-px bar ends at 48; a toolbar button's focus ring reaches 7 px
+    // past it, and the rule sits 2 px clear of that.
+    let rule = backend.with_display(|d| d.ink_in(0, 57, WIDTH, 1));
+    assert_eq!(rule, WIDTH as usize, "the rule spans the panel");
+    let above = backend.with_display(|d| d.ink_in(0, 55, WIDTH, 2));
+    let below = backend.with_display(|d| d.ink_in(0, 58, WIDTH, 2));
+    assert_eq!((above, below), (0, 0), "nothing touches the rule");
 }
 
 #[test]
@@ -289,12 +323,13 @@ fn a_long_page_scrolled_to_the_bottom() {
         "the button hints survived the scroll view's clip"
     );
 
-    // Nothing may paint above the content band: the clip is what keeps the
-    // scrolled-up content off the header, and a scroll view that leaked would
-    // show its overflow right here.
+    // Nothing but the rule under the bar may paint above the content band:
+    // the clip is what keeps the scrolled-up content off the header, and a
+    // scroll view that leaked would show its overflow right here.
     let above = backend.with_display(|d| d.ink_in(0, 50, WIDTH, 9));
     assert_eq!(
-        above, 0,
-        "content scrolled up under the header must be clipped away, not drawn over it"
+        above,
+        usize::try_from(WIDTH).unwrap(),
+        "only the rule; content scrolled up under the header must be clipped away"
     );
 }

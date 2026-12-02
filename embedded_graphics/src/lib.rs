@@ -77,6 +77,7 @@ mod guarded;
 mod input;
 mod paced_fill;
 mod palette;
+mod shapes;
 mod traits;
 
 pub use backend::Backend;

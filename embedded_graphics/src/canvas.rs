@@ -4,7 +4,7 @@ use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{Line, PrimitiveStyle};
 use u8g2_fonts::types::{FontColor, VerticalPosition};
 
-use xpui::host::{Canvas, FontId, FontStyle, IconRef};
+use xpui::host::{Canvas, FontId, FontStyle, IconRef, Ink, Shape};
 use xpui::{Point, Rect, Size};
 
 use crate::backend::Backend;
@@ -52,6 +52,43 @@ impl<D: DrawTarget> Backend<D> {
             with_clip!(frame, |target| target.draw_iter(pixels));
         });
     }
+
+    /// Text in `ink` from its top-left: see [`Canvas::draw_text`].
+    fn text(&self, origin: Point, text: &str, font: FontId, style: FontStyle, ink: D::Color) {
+        let resolved = self.fonts().face(font, style);
+        let colour = FontColor::Transparent(ink);
+        let mut pen = origin.x;
+
+        self.frame.with(|frame| {
+            fonts::pieces(resolved, text, |piece| {
+                match piece {
+                    fonts::Piece::Run { face, text } => {
+                        let baseline = EgPoint::new(pen, origin.y + fonts::baseline_offset(face));
+                        with_clip!(frame, |target| face.render(
+                            text,
+                            baseline,
+                            VerticalPosition::Baseline,
+                            colour,
+                            target
+                        ));
+                    }
+                    // Nothing in the chain has the character. A hollow box says so,
+                    // sitting on the baseline where the glyph would have been — a
+                    // label with a visible box in it reads as a missing glyph,
+                    // where one that silently drops a character reads as the wrong
+                    // words.
+                    fonts::Piece::Marker { width, height } => {
+                        let baseline = origin.y + fonts::baseline_offset(resolved.renderer());
+                        let area = Rect::new(pen, baseline - height, width, height);
+                        let outline =
+                            to_eg_rect(area).into_styled(PrimitiveStyle::with_stroke(ink, 1));
+                        with_clip!(frame, |target| outline.draw(target));
+                    }
+                }
+                pen += fonts::advance(piece);
+            });
+        });
+    }
 }
 
 impl<D: DrawTarget> Canvas for Backend<D> {
@@ -95,40 +132,7 @@ impl<D: DrawTarget> Canvas for Backend<D> {
     /// for it. A string the face can draw whole is one piece and one call,
     /// which is every ordinary label.
     fn draw_text(&self, origin: Point, text: &str, font: FontId, style: FontStyle) {
-        let resolved = self.fonts().face(font, style);
-        let colour = FontColor::Transparent(self.palette.ink);
-        let ink = self.palette.ink;
-        let mut pen = origin.x;
-
-        self.frame.with(|frame| {
-            fonts::pieces(resolved, text, |piece| {
-                match piece {
-                    fonts::Piece::Run { face, text } => {
-                        let baseline = EgPoint::new(pen, origin.y + fonts::baseline_offset(face));
-                        with_clip!(frame, |target| face.render(
-                            text,
-                            baseline,
-                            VerticalPosition::Baseline,
-                            colour,
-                            target
-                        ));
-                    }
-                    // Nothing in the chain has the character. A hollow box says so,
-                    // sitting on the baseline where the glyph would have been — a
-                    // label with a visible box in it reads as a missing glyph,
-                    // where one that silently drops a character reads as the wrong
-                    // words.
-                    fonts::Piece::Marker { width, height } => {
-                        let baseline = origin.y + fonts::baseline_offset(resolved.renderer());
-                        let area = Rect::new(pen, baseline - height, width, height);
-                        let outline =
-                            to_eg_rect(area).into_styled(PrimitiveStyle::with_stroke(ink, 1));
-                        with_clip!(frame, |target| outline.draw(target));
-                    }
-                }
-                pen += fonts::advance(piece);
-            });
-        });
+        self.text(origin, text, font, style, self.palette.ink);
     }
 
     fn fill_rect(&self, rect: Rect, black: bool) {
@@ -212,5 +216,31 @@ impl<D: DrawTarget> Canvas for Backend<D> {
         // 0 for an icon this crate cannot draw, which is how the framework
         // knows to reserve no space rather than leaving a hole.
         xpui_chrome::icon_size(icon)
+    }
+
+    fn fill_shape(&self, rect: Rect, shape: Shape, ink: Ink) {
+        self.paint_shape(rect, shape, None, ink);
+    }
+
+    fn stroke_shape(&self, rect: Rect, shape: Shape, width: i32, ink: Ink) {
+        self.paint_shape(rect, shape, Some(width), ink);
+    }
+
+    fn draw_thick_line(&self, from: Point, to: Point, width: i32, ink: Ink) {
+        self.wide_line(from, to, width, ink);
+    }
+
+    fn fill_triangle(&self, a: Point, b: Point, c: Point, ink: Ink) {
+        self.triangle(a, b, c, ink);
+    }
+
+    /// White is the background colour, so it reads on an ink fill; grey text
+    /// has no pattern that stays legible, and is drawn in ink.
+    fn draw_text_ink(&self, origin: Point, text: &str, font: FontId, style: FontStyle, ink: Ink) {
+        let colour = match ink {
+            Ink::White => self.palette.background,
+            Ink::Black | Ink::Grey => self.palette.ink,
+        };
+        self.text(origin, text, font, style, colour);
     }
 }

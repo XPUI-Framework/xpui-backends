@@ -4,7 +4,7 @@
 //! rectangle. This file is the one place that checks the pixels, because a
 //! backend is precisely the thing that turns one into the other.
 
-use xpui::host::{Canvas, FontRole, FontStyle, TextMetrics};
+use xpui::host::{Canvas, FontRole, FontStyle, Ink, Shape, TextMetrics};
 use xpui::{Point, Rect, Size};
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer as TestDisplay;
@@ -131,6 +131,105 @@ fn dither_and_scrim_differ_only_in_whether_they_clear() {
 
     assert_eq!(scrimmed, 400, "a scrim over solid ink leaves it solid");
     assert_eq!(dithered, 200, "a dither over solid ink halves it");
+}
+
+// -- shapes ----------------------------------------------------------------
+
+#[test]
+fn a_capsule_is_round_at_the_ends_and_solid_in_the_middle() {
+    let backend = backend();
+    backend.fill_shape(Rect::new(10, 10, 60, 20), Shape::Capsule, Ink::Black);
+    read(&backend, |d| {
+        assert!(!d.get(10, 10), "the corner is cut");
+        assert!(d.get(40, 10), "the top edge is straight between the ends");
+        assert!(d.get(10, 20), "the end reaches the side at mid-height");
+        assert!(d.get(40, 20));
+        assert_eq!(d.ink_in(0, 0, WIDTH, 10), 0, "nothing above the rect");
+    });
+}
+
+#[test]
+fn a_stroked_shape_is_hollow_and_as_wide_as_asked() {
+    let backend = backend();
+    backend.stroke_shape(Rect::new(10, 10, 60, 40), Shape::Rounded(8), 3, Ink::Black);
+    read(&backend, |d| {
+        assert!(!d.get(40, 30), "the middle stays clear");
+        assert_eq!(d.ink_in(10, 30, 60, 1), 6, "two sides, three pixels each");
+        assert!(!d.get(10, 10), "the outer corner is round");
+    });
+}
+
+#[test]
+fn a_grey_shape_is_the_dither_inside_its_outline() {
+    let backend = backend();
+    backend.fill_rect(Rect::new(0, 0, WIDTH, HEIGHT), true);
+    backend.fill_shape(Rect::new(10, 10, 40, 40), Shape::Circle, Ink::Grey);
+    read(&backend, |d| {
+        assert!(d.get(30, 31) != d.get(31, 31), "neighbours alternate");
+        assert_eq!(d.get(31, 31), d.get(30, 30), "a checkerboard");
+        assert!(d.get(10, 10), "outside the circle stays as it was");
+    });
+}
+
+#[test]
+fn white_ink_erases_a_shape_out_of_a_fill() {
+    let backend = backend();
+    backend.fill_rect(Rect::new(0, 0, WIDTH, HEIGHT), true);
+    backend.fill_shape(Rect::new(10, 10, 20, 20), Shape::Rect, Ink::White);
+    assert_eq!(read(&backend, |d| d.ink_in(10, 10, 20, 20)), 0);
+}
+
+#[test]
+fn a_thick_line_is_as_wide_as_asked() {
+    let backend = backend();
+    backend.draw_thick_line(Point::new(10, 50), Point::new(150, 50), 3, Ink::Black);
+    assert_eq!(read(&backend, |d| d.ink_in(80, 0, 1, HEIGHT)), 3);
+}
+
+#[test]
+fn a_thick_line_in_grey_or_white_is_that_ink() {
+    let grey = backend();
+    grey.draw_thick_line(Point::new(10, 50), Point::new(150, 50), 4, Ink::Grey);
+    // Four rows across, every other pixel inked: grey, and only on the line.
+    assert_eq!(read(&grey, |d| d.ink_in(80, 0, 2, HEIGHT)), 4);
+    assert_eq!(read(&grey, |d| d.ink_in(10, 40, 141, 20)), 2 * 141);
+    let white = backend();
+    white.fill_rect(Rect::new(0, 0, WIDTH, HEIGHT), true);
+    white.draw_thick_line(Point::new(10, 50), Point::new(150, 50), 3, Ink::White);
+    assert_eq!(
+        read(&white, |d| d.ink_in(80, 0, 1, HEIGHT)),
+        HEIGHT as usize - 3
+    );
+}
+
+#[test]
+fn a_triangle_fills_between_its_corners() {
+    let backend = backend();
+    backend.fill_triangle(
+        Point::new(10, 10),
+        Point::new(60, 10),
+        Point::new(10, 60),
+        Ink::Black,
+    );
+    read(&backend, |d| {
+        assert!(d.get(20, 20), "the inside");
+        assert!(!d.get(55, 55), "past the long edge");
+    });
+}
+
+#[test]
+fn white_text_is_background_coloured_on_an_ink_fill() {
+    let backend = backend();
+    let font = backend.font(FontRole::Ui);
+    let width = backend.text_width(font, "Go", FontStyle::Bold);
+    let height = backend.line_height(font);
+    backend.fill_rect(Rect::new(0, 0, width, height), true);
+    backend.draw_text_ink(Point::new(0, 0), "Go", font, FontStyle::Bold, Ink::White);
+    let ink = read(&backend, |d| d.ink_in(0, 0, width, height));
+    assert!(
+        ink < (width * height) as usize,
+        "the label cut pixels out of the fill"
+    );
 }
 
 // -- clipping --------------------------------------------------------------
@@ -354,6 +453,15 @@ fn every_font_role_resolves() {
         assert!(font.is_available(), "{role:?} resolved to nothing");
         assert!(backend.line_height(font) > 0, "{role:?} has no height");
     }
+}
+
+#[test]
+fn the_title_role_is_at_least_as_large_as_the_ui_role() {
+    let backend = backend();
+    let ui = backend.line_height(backend.font(FontRole::Ui));
+    let title = backend.line_height(backend.font(FontRole::Title));
+    assert!(title >= ui, "title {title} against interface {ui}");
+    assert!(backend.font(FontRole::Title).is_available());
 }
 
 #[test]
