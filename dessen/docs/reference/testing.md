@@ -14,6 +14,8 @@ It exists only off `riscv32`; on the VM, dessen answers the same calls.
 | [`reset`](#xpui_dessentestingreset) | Starts over: `device` is what the next `Device::read` sees, and the recorded calls and queued events are dropped. |
 | [`events`](#xpui_dessentestingevents) | Queues events for `dsn_wait_event`, in order. |
 | [`take_ops`](#xpui_dessentestingtake_ops) | Takes every call recorded since the last take. |
+| [`Board`](#xpui_dessentestingboard) | What the board knows beyond its screen: its books, clock and battery. |
+| [`board`](#xpui_dessentestingboard-1) | What the board answers about its books, clock and battery until the next [`reset`]. |
 | [`glyph_width`](#xpui_dessentestingglyph_width) | The width of one glyph in `font`, as the double measures it. |
 | [`line_height`](#xpui_dessentestingline_height) | The height of a line in `font`, as the double measures it. |
 
@@ -54,13 +56,17 @@ pub enum Op
 
 `dsn_fill`: x, y, width, height, colour.
 
+#### `xpui_dessen::testing::Op::FillRound`
+
+`dsn_fill_round`: x, y, width, height, colour, radius.
+
 #### `xpui_dessen::testing::Op::Stroke`
 
-`dsn_stroke`: x, y, width, height.
+`dsn_stroke`: x, y, width, height, colour, line width, radius.
 
 #### `xpui_dessen::testing::Op::Line`
 
-`dsn_line`: from x, from y, to x, to y.
+`dsn_line`: from x, from y, to x, to y, width.
 
 #### `xpui_dessen::testing::Op::Text`
 
@@ -116,6 +122,44 @@ Takes every call recorded since the last take.
 
 ```text
 pub fn take_ops() -> Vec<Op>
+```
+
+## `xpui_dessen::testing::Board`
+
+What the board knows beyond its screen: its books, clock and battery.
+
+```text
+pub struct Board
+```
+
+### Fields
+
+#### `xpui_dessen::testing::Board::shelf`
+
+The shelf, as `dsn_recent_shelf` answers it: "path\ttitle\tauthor" records, one a line. Empty means the firmware has no shelf, and the first page falls back to `dsn_recents`, which answers the same.
+
+#### `xpui_dessen::testing::Board::progress`
+
+What `dsn_book_progress` answers for every book; negative is unknown.
+
+#### `xpui_dessen::testing::Board::cover`
+
+What `dsn_book_cover` writes: `{u16 width, u16 height}` then the bits; empty is no cover.
+
+#### `xpui_dessen::testing::Board::clock`
+
+The time, hour and minute; `None` is a clock that was never set.
+
+#### `xpui_dessen::testing::Board::battery`
+
+What `dsn_battery` answers; negative is unknown.
+
+## `xpui_dessen::testing::board`
+
+What the board answers about its books, clock and battery until the next [`reset`].
+
+```text
+pub fn board(board: Board)
 ```
 
 ## `xpui_dessen::testing::glyph_width`

@@ -2,16 +2,17 @@
 //! drawing calls, which the firmware forwards to FreeInkUI's `DrawTarget`.
 
 use dessen::{
-    DSN_ALIGN_LEFT, DSN_BITMAP_CENTER, DSN_BITMAP_MASK, DSN_BLACK, DSN_DARK_GRAY, DSN_FONT_BODY,
-    DSN_FONT_SMALL, DSN_FONT_TITLE, DSN_LIGHT_GRAY, DSN_SCRIM, DSN_TEXT_BOLD, DSN_WHITE,
+    DSN_ALIGN_LEFT, DSN_BITMAP_CENTER, DSN_BITMAP_MASK, DSN_BLACK, DSN_CORNERS_ALL, DSN_DARK_GRAY,
+    DSN_FONT_BODY, DSN_FONT_SMALL, DSN_FONT_TITLE, DSN_LIGHT_GRAY, DSN_SCRIM, DSN_TEXT_BOLD,
+    DSN_TEXT_INVERTED, DSN_WHITE,
 };
-use xpui::host::{Canvas, FontId, FontRole, FontStyle, IconRef, TextMetrics};
+use xpui::host::{Canvas, FontId, FontRole, FontStyle, IconRef, Ink, Shape, TextMetrics};
 use xpui::{Point, Rect, Size};
 
 use crate::Backend;
 use crate::calls::{
-    dsn_bitmap, dsn_clear, dsn_fill, dsn_line, dsn_line_height, dsn_measure_text, dsn_screen,
-    dsn_set_clip, dsn_stroke, dsn_text_box,
+    dsn_bitmap, dsn_clear, dsn_fill, dsn_fill_round, dsn_line, dsn_line_height, dsn_measure_text,
+    dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
 };
 
 /// The dessen font a [`FontId`] stands for.
@@ -31,6 +32,40 @@ fn text_flags(style: FontStyle) -> i32 {
     } else {
         0
     }
+}
+
+/// The dessen paint for an ink. Grey is FreeInkUI's light dither, the one
+/// `fill_rect_dither` uses for `light`.
+fn paint(ink: Ink) -> i32 {
+    match ink {
+        Ink::Black => DSN_BLACK,
+        Ink::White => DSN_WHITE,
+        Ink::Grey => DSN_LIGHT_GRAY,
+    }
+}
+
+/// A shape's rect and radius as dessen takes them: the radius travels in a
+/// byte, so a circle wider than 510 pixels is drawn slightly squarer.
+fn rounded(rect: Rect, shape: Shape) -> (Rect, i32) {
+    let (area, radius) = shape.fit(rect);
+    (area, radius.min(255))
+}
+
+/// A text call: one line, top-left at `origin`, in dessen's flags.
+fn text(origin: Point, text: &str, font: FontId, flags: i32) {
+    // Top-left, as dessen's text box is: no baseline to convert. Width and
+    // height 0 ask for the rest of the line and one line's height.
+    dsn_text_box(
+        origin.x,
+        origin.y,
+        0,
+        0,
+        text.as_bytes(),
+        dessen_font(font),
+        DSN_ALIGN_LEFT,
+        1,
+        flags,
+    );
 }
 
 fn fill(rect: Rect, color: i32) {
@@ -55,21 +90,7 @@ impl Canvas for Backend {
     }
 
     fn draw_text(&self, origin: Point, text: &str, font: FontId, style: FontStyle) {
-        // Top-left, as dessen's text box is: no baseline to convert. Width
-        // and height 0 ask for the rest of the line and one line's height.
-        let flags = text_flags(style);
-        let font = dessen_font(font);
-        dsn_text_box(
-            origin.x,
-            origin.y,
-            0,
-            0,
-            text.as_bytes(),
-            font,
-            DSN_ALIGN_LEFT,
-            1,
-            flags,
-        );
+        self::text(origin, text, font, text_flags(style));
     }
 
     fn fill_rect(&self, rect: Rect, black: bool) {
@@ -155,6 +176,38 @@ impl Canvas for Backend {
     fn icon_size(&self, icon: IconRef) -> i32 {
         xpui_chrome::icon_size(icon)
     }
+
+    fn fill_shape(&self, rect: Rect, shape: Shape, ink: Ink) {
+        let (area, radius) = rounded(rect, shape);
+        let (origin, size) = (area.origin, area.size);
+        if radius == 0 {
+            return fill(area, paint(ink));
+        }
+        dsn_fill_round(
+            origin.x,
+            origin.y,
+            size.width,
+            size.height,
+            paint(ink),
+            radius,
+            DSN_CORNERS_ALL,
+        );
+    }
+
+    // Strokes, thick lines and triangles are left to the framework's own
+    // drawing, in rows of fill_rect and draw_line, as on every backend: the
+    // firmware would draw them in solid ink whatever the paint, an even line
+    // one pixel wider, and a rounded stroke's hole with the outer radius.
+
+    fn draw_text_ink(&self, origin: Point, text: &str, font: FontId, style: FontStyle, ink: Ink) {
+        // Dessen draws text in ink or inverted; a grey label is drawn in ink.
+        let inverted = if ink == Ink::White {
+            DSN_TEXT_INVERTED
+        } else {
+            0
+        };
+        self::text(origin, text, font, text_flags(style) | inverted);
+    }
 }
 
 impl TextMetrics for Backend {
@@ -162,6 +215,7 @@ impl TextMetrics for Backend {
         let font = match role {
             FontRole::UiSmall => DSN_FONT_SMALL,
             FontRole::Ui | FontRole::Reader => DSN_FONT_BODY,
+            FontRole::Title => DSN_FONT_TITLE,
         };
         FontId(font + 1)
     }

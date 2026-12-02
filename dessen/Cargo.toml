@@ -1,6 +1,6 @@
 [package]
 name = "xpui-dessen"
-description = "An xpui backend for dessen apps, the sandboxed RV32IM apps of CrossPoint and FreeInk readers"
+description = "An XPUI backend for Dessen apps, the sandboxed RV32IM apps of CrossPoint and FreeInk readers"
 readme = "README.md"
 keywords = ["ui", "embedded", "no-std", "eink", "dessen"]
 categories = ["embedded", "gui", "no-std"]

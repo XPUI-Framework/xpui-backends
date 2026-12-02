@@ -3,10 +3,10 @@
 
 use dessen::{
     DSN_BITMAP_MASK, DSN_BLACK, DSN_EV_BACK, DSN_EV_CONFIRM, DSN_EV_LONG_PRESS, DSN_EV_NEXT,
-    DSN_EV_PREV, DSN_EV_SIDEWAYS, DSN_EV_TAP, DSN_FONT_BODY, DSN_FONT_SMALL, DSN_SCRIM,
-    DSN_TEXT_BOLD,
+    DSN_EV_PREV, DSN_EV_SIDEWAYS, DSN_EV_TAP, DSN_FONT_BODY, DSN_FONT_SMALL, DSN_FONT_TITLE,
+    DSN_LIGHT_GRAY, DSN_SCRIM, DSN_TEXT_BOLD, DSN_TEXT_INVERTED, DSN_WHITE,
 };
-use xpui::host::{Canvas, FontRole, FontStyle, InputSource, TextMetrics};
+use xpui::host::{Canvas, FontRole, FontStyle, Ink, InputSource, Shape, TextMetrics};
 use xpui::{
     App, Button, List, ListRow, Modifiers, NavigationScreen, Point, Rect, Screen, Size, Text, View,
     vstack,
@@ -95,6 +95,87 @@ fn images_are_drawn_as_dessen_masks_without_a_copy() {
     // A buffer shorter than its size claims is refused whole.
     backend.draw_image(Point::new(0, 0), &[0x00], Size::new(10, 2));
     assert!(testing::take_ops().is_empty());
+}
+
+#[test]
+fn a_fill_is_one_dessen_call_in_its_paint() {
+    let _guard = testing::lock();
+    let backend = install(PORTRAIT);
+    let button = Rect::new(10, 20, 100, 40);
+
+    backend.fill_shape(button, Shape::Capsule, Ink::Black);
+    backend.fill_shape(button, Shape::Rect, Ink::Grey);
+    backend.fill_shape(button, Shape::Circle, Ink::White);
+    assert_eq!(
+        testing::take_ops(),
+        vec![
+            Op::FillRound(10, 20, 100, 40, DSN_BLACK, 20),
+            Op::Fill(10, 20, 100, 40, DSN_LIGHT_GRAY),
+            Op::FillRound(40, 20, 40, 40, DSN_WHITE, 20),
+        ],
+        "a circle is the centred square, and a square shape is a plain fill"
+    );
+}
+
+/// The firmware would draw these in solid ink whatever the paint, an even
+/// line a pixel wider and a rounded stroke's hole with the outer radius, so
+/// they are drawn as every backend draws them: in rows, in their own paint.
+#[test]
+fn strokes_lines_and_triangles_are_drawn_in_rows_in_their_paint() {
+    let _guard = testing::lock();
+    let backend = install(PORTRAIT);
+    let button = Rect::new(10, 20, 100, 40);
+
+    backend.stroke_shape(button, Shape::Rounded(8), 2, Ink::Grey);
+    backend.draw_thick_line(Point::new(0, 0), Point::new(30, 30), 4, Ink::Grey);
+    backend.fill_triangle(
+        Point::new(1, 2),
+        Point::new(30, 4),
+        Point::new(5, 60),
+        Ink::Grey,
+    );
+    let ops = testing::take_ops();
+    assert!(!ops.is_empty());
+    for op in &ops {
+        match op {
+            Op::Fill(.., paint) => assert_eq!(*paint, DSN_LIGHT_GRAY, "{op:?}"),
+            other => panic!("drawn by the firmware rather than in rows: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn the_title_role_is_dessens_title_face() {
+    let _guard = testing::lock();
+    let backend = install(PORTRAIT);
+    let title = backend.font(FontRole::Title);
+    backend.draw_text(Point::new(0, 0), "42", title, FontStyle::Regular);
+    assert_eq!(
+        testing::take_ops(),
+        vec![Op::Text(0, 0, "42".into(), DSN_FONT_TITLE, 0)]
+    );
+}
+
+#[test]
+fn white_text_is_dessen_inverted_text() {
+    let _guard = testing::lock();
+    let backend = install(PORTRAIT);
+    let ui = backend.font(FontRole::Ui);
+    backend.draw_text_ink(Point::new(4, 5), "Go", ui, FontStyle::Bold, Ink::White);
+    backend.draw_text_ink(Point::new(4, 5), "Go", ui, FontStyle::Regular, Ink::Black);
+    assert_eq!(
+        testing::take_ops(),
+        vec![
+            Op::Text(
+                4,
+                5,
+                "Go".into(),
+                DSN_FONT_BODY,
+                DSN_TEXT_BOLD | DSN_TEXT_INVERTED
+            ),
+            Op::Text(4, 5, "Go".into(), DSN_FONT_BODY, 0),
+        ]
+    );
 }
 
 #[derive(Clone, Copy)]
@@ -349,4 +430,14 @@ fn a_sideways_key_is_left_or_right_and_turns_the_pair_on() {
     testing::events(&[DSN_EV_NEXT as u32 | DSN_EV_SIDEWAYS]);
     xpui_dessen::run(backend, settings());
     assert!(backend.has_left_right_keys());
+}
+
+#[test]
+fn the_bar_is_one_body_line_and_eight_pixels_each_side() {
+    let _guard = testing::lock();
+    let backend = install(PORTRAIT);
+    assert_eq!(
+        xpui::host::Chrome::metric(backend, xpui::host::ThemeMetric::HeaderHeight),
+        testing::line_height(DSN_FONT_BODY) + 16
+    );
 }

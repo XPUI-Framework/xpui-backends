@@ -21,6 +21,8 @@ FreeInkUI.
 | `set_clip` | `dsn_set_clip` | the firmware clips the target, inside the safe area; `None` is a negative width |
 | `draw_image` | `dsn_bitmap` | black-and-white format, every bit flipped: `xpui`'s bit 0 is ink |
 | `draw_icon`, `icon_size` | `xpui-chrome` | drawn from lines and rectangles |
+| `fill_shape` | `dsn_fill_round`, or `dsn_fill` for a square shape | in the shape's ink; grey is the light gray |
+| `stroke_shape`, `draw_thick_line`, `fill_triangle` | — | the framework's own drawing, in rows of `fill_rect` and `draw_line`, as on every backend: the firmware would draw them in solid ink whatever the paint, an even line a pixel wider, and a rounded stroke's hole with the outer radius |
 
 ## `TextMetrics`
 

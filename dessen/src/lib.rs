@@ -25,6 +25,7 @@ extern crate alloc;
 use alloc::boxed::Box;
 use core::cell::Cell;
 
+use dessen::DSN_FONT_BODY;
 use xpui::App;
 use xpui_chrome::{Labels, Metrics};
 
@@ -32,6 +33,8 @@ mod calls;
 mod canvas;
 mod chrome;
 pub mod input;
+pub mod library;
+pub mod status;
 #[cfg(not(target_arch = "riscv32"))]
 pub mod testing;
 
@@ -104,6 +107,8 @@ impl Backend {
         // its band clear. Where it shows none, the content gains the space.
         let mut metrics = Metrics::for_panel(device.width, device.height).without_button_hints();
         metrics.button_hints_height = device.hint_height.clamp(0, device.height);
+        // The screen standards' bar: one line of body text, 8 px above and below.
+        metrics.header_height = calls::dsn_line_height(DSN_FONT_BODY) + 16;
         Backend {
             device,
             metrics,
@@ -204,8 +209,15 @@ pub use dessen as __dessen;
 /// also ends the loop: dessen never sends one, the host doubles do when their
 /// script runs out.
 pub fn run(backend: &Backend, mut app: App) -> i32 {
-    app.render();
-    dsn_refresh();
+    // Once, or twice for a splash: it reaches the panel before what it
+    // stands for is built.
+    loop {
+        app.render();
+        dsn_refresh();
+        if !app.load() {
+            break;
+        }
+    }
     while app.is_running() {
         let event = dsn_wait_event();
         if event == 0 {
@@ -243,6 +255,8 @@ mod guides {
     pub mod reference_backend {}
     #[doc = include_str!("../docs/reference/input.md")]
     pub mod reference_input {}
+    #[doc = include_str!("../docs/reference/board.md")]
+    pub mod reference_board {}
     #[doc = include_str!("../docs/reference/testing.md")]
     pub mod reference_testing {}
 }
