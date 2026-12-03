@@ -174,7 +174,7 @@ version = "0.1.0"
 [[package]]
 name = "xpui-chrome"
 version = "0.1.0"
-source = "git+https://github.com/XPUI-Framework/xpui-chrome?branch=main#5885e0e2ea912176337c43504cb5cb29d68bb8c7"
+source = "git+https://github.com/XPUI-Framework/xpui-chrome?branch=main#25c0008b92a98b5dbaa97a0f181e3c127c98776a"
 dependencies = [
  "xpui",
 ]
