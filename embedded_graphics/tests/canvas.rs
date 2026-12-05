@@ -172,6 +172,21 @@ fn a_grey_shape_is_the_dither_inside_its_outline() {
 }
 
 #[test]
+fn a_grey_hairline_shows_on_odd_and_even_rows_and_columns() {
+    // A grey that skipped odd rows or columns would lose a one-pixel line
+    // there: every row and column of the dither takes ink.
+    for at in [20, 21] {
+        let backend = backend();
+        backend.fill_shape(Rect::new(10, at, 100, 1), Shape::Rect, Ink::Grey);
+        backend.fill_shape(Rect::new(at + 100, 30, 1, 60), Shape::Rect, Ink::Grey);
+        read(&backend, |d| {
+            assert_eq!(d.ink_in(10, at, 100, 1), 50, "row {at}");
+            assert_eq!(d.ink_in(at + 100, 30, 1, 60), 30, "column {}", at + 100);
+        });
+    }
+}
+
+#[test]
 fn white_ink_erases_a_shape_out_of_a_fill() {
     let backend = backend();
     backend.fill_rect(Rect::new(0, 0, WIDTH, HEIGHT), true);

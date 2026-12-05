@@ -52,6 +52,17 @@ int main() {
     ditherByHand(4, 3, 20, 10);
     expect("a dither under a clip on an odd row keeps the screen's parity", got, want);
   }
+  // A grey line one pixel thin shows on an odd row and an odd column as on
+  // an even one: every other pixel inked.
+  {
+    auto got = fresh();
+    xpui_fui_fill_rect_dither(3, 5, 40, 1, 1);
+    xpui_fui_fill_rect_dither(51, 3, 1, 20, 1);
+    auto want = fresh();
+    ditherByHand(3, 5, 40, 1);
+    ditherByHand(51, 3, 1, 20);
+    expect("a grey hairline on an odd row or column is half inked", got, want);
+  }
   // A grey fill replaces what was under it: half its pixels are paper.
   {
     auto got = fresh();

@@ -16,7 +16,7 @@ FreeInkUI.
 | `fill_rect` | `dsn_fill` | black or white |
 | `stroke_rect` | `dsn_stroke` | one pixel, square corners |
 | `draw_line` | `dsn_line` | one pixel |
-| `fill_rect_dither` | `dsn_fill` | FreeInkUI's light and dark grays, its dither patterns |
+| `fill_rect_dither` | `dsn_fill` | FreeInkUI's light and dark grays, its dither patterns; a light gray one pixel thin is every other pixel in ink, as on the other backends, since the light gray inks only even columns of even rows |
 | `scrim` | `dsn_fill` with `DSN_SCRIM` | light-gray ink over what is there; whether the background shows through is the firmware renderer's |
 | `set_clip` | `dsn_set_clip` | the firmware clips the target, inside the safe area; `None` is a negative width |
 | `draw_image` | `dsn_bitmap` | black-and-white format, every bit flipped: `xpui`'s bit 0 is ink |
