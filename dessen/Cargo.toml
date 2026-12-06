@@ -18,6 +18,12 @@ workspace = true
 name = "xpui_dessen"
 crate-type = ["rlib"]
 
+[features]
+# Components report what they are to the desktop runner (`dsn_describe`), for
+# `dessen test`'s checks. Test builds of an app turn it on; shipped builds leave
+# it off and carry none of it.
+inspect = ["xpui/inspect"]
+
 [dependencies]
 xpui.workspace = true
 xpui-chrome.workspace = true

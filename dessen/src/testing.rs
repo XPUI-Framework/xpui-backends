@@ -42,6 +42,9 @@ pub enum Op {
     Clip(i32, i32, i32, i32),
     /// `dsn_button_hints`: back, confirm, previous, next.
     Hints([String; 4]),
+    /// `dsn_describe` (`inspect` feature): x, y, width, height, the report.
+    #[cfg(feature = "inspect")]
+    Describe(i32, i32, i32, i32, String),
 }
 
 struct State {
@@ -255,6 +258,18 @@ pub(crate) mod calls {
 
     pub(crate) fn dsn_refresh() {
         record(Op::Refresh);
+    }
+
+    #[cfg(feature = "inspect")]
+    pub(crate) fn dsn_describe(x: i32, y: i32, w: i32, h: i32, report: &[u8]) -> i32 {
+        record(Op::Describe(
+            x,
+            y,
+            w,
+            h,
+            String::from_utf8_lossy(report).into_owned(),
+        ));
+        0
     }
 
     pub(crate) fn dsn_set_clip(x: i32, y: i32, w: i32, h: i32) -> i32 {

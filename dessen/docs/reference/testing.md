@@ -88,6 +88,13 @@ pub enum Op
 
 `dsn_button_hints`: back, confirm, previous, next.
 
+#### `xpui_dessen::testing::Op::Describe`
+
+`dsn_describe` (`inspect` feature): x, y, width, height, the report.
+
+A component's report for tests, as the runner gets it: its kind, its label,
+and a `key=value` line for each property, one a line.
+
 ## `xpui_dessen::testing::lock`
 
 Serialises tests that use the doubles or install a host.

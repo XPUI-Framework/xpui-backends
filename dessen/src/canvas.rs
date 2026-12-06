@@ -78,7 +78,73 @@ fn fill(rect: Rect, color: i32) {
     );
 }
 
+/// A report for `dsn_describe`: "kind\nlabel\nkey=value...", at most
+/// `DSN_DESCRIBE_MAX` bytes. A label's or value's line breaks and other control
+/// bytes become spaces (a report is lines), and each is cut, on a character
+/// boundary, to what the runner takes; properties that do not fit are left
+/// out, and a report whose kind and label alone do not fit is not sent.
+#[cfg(feature = "inspect")]
+pub(crate) fn report<'a>(
+    buf: &'a mut [u8; 512],
+    kind: &str,
+    label: &str,
+    props: &[(&str, &str)],
+) -> Option<&'a [u8]> {
+    /// Appends `text`, cut to `limit` bytes, its control bytes made spaces.
+    fn put(buf: &mut [u8], at: &mut usize, text: &str, limit: usize) -> bool {
+        let mut end = text.len().min(limit);
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        let bytes = &text.as_bytes()[..end];
+        if *at + bytes.len() > buf.len() {
+            return false;
+        }
+        for (slot, &b) in buf[*at..].iter_mut().zip(bytes) {
+            *slot = if b < 0x20 || b == 0x7f { b' ' } else { b };
+        }
+        *at += bytes.len();
+        true
+    }
+    /// Appends one separator byte.
+    fn mark(buf: &mut [u8], at: &mut usize, byte: u8) -> bool {
+        let Some(slot) = buf.get_mut(*at) else {
+            return false;
+        };
+        *slot = byte;
+        *at += 1;
+        true
+    }
+    let mut at = 0;
+    let fits =
+        put(buf, &mut at, kind, 24) && mark(buf, &mut at, b'\n') && put(buf, &mut at, label, 200);
+    if !fits {
+        return None;
+    }
+    for (key, value) in props.iter().take(16) {
+        let start = at;
+        let whole = mark(buf, &mut at, b'\n')
+            && put(buf, &mut at, key, 24)
+            && mark(buf, &mut at, b'=')
+            && put(buf, &mut at, value, 100);
+        if !whole {
+            at = start;
+            break;
+        }
+    }
+    Some(&buf[..at])
+}
+
 impl Canvas for Backend {
+    #[cfg(feature = "inspect")]
+    fn describe(&self, kind: &str, rect: Rect, label: &str, props: &[(&str, &str)]) {
+        let mut buf = [0u8; 512];
+        if let Some(bytes) = report(&mut buf, kind, label, props) {
+            let (o, s) = (rect.origin, rect.size);
+            crate::calls::dsn_describe(o.x, o.y, s.width, s.height, bytes);
+        }
+    }
+
     fn screen_size(&self) -> Size {
         // The safe area, not the panel: dessen's coordinates start inside it.
         let packed = dsn_screen();

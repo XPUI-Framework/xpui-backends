@@ -5,6 +5,8 @@
 //! same names come from [`crate::testing`], which records each call and answers
 //! measurements from fixed metrics. Nothing above this module knows which.
 
+#[cfg(all(target_arch = "riscv32", feature = "inspect"))]
+pub(crate) use dessen::dsn_describe;
 #[cfg(target_arch = "riscv32")]
 pub(crate) use dessen::{
     dsn_battery, dsn_bitmap, dsn_book_cover, dsn_book_progress, dsn_button_hints, dsn_clear,
@@ -13,6 +15,8 @@ pub(crate) use dessen::{
     dsn_wait_event,
 };
 
+#[cfg(all(not(target_arch = "riscv32"), feature = "inspect"))]
+pub(crate) use crate::testing::calls::dsn_describe;
 #[cfg(not(target_arch = "riscv32"))]
 pub(crate) use crate::testing::calls::{
     dsn_battery, dsn_bitmap, dsn_book_cover, dsn_book_progress, dsn_button_hints, dsn_clear,

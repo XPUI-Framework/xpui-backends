@@ -129,9 +129,10 @@ const BARE_METAL: [(&str, bool, &[&str]); 3] = [
 /// and `xpui-abi-check` is a build-time tool, so neither belongs here.
 const LINT_CRATES: [&str; 4] = ["-p", "xpui-embedded-graphics", "-p", "xpui-fui"];
 
-/// The feature the host tests need: the FreeInkUI backend's doubles, so a host
-/// test binary links without a C++ toolchain.
-const TEST_FEATURES: &str = "--features=xpui-fui/testing";
+/// The features the host tests need: the FreeInkUI backend's doubles, so a host
+/// test binary links without a C++ toolchain, and the dessen backend's reports
+/// for tests (`inspect`), so its tests of them run.
+const TEST_FEATURES: &str = "--features=xpui-fui/testing,xpui-dessen/inspect";
 
 fn main() -> ExitCode {
     // Every path in every check is relative to the repository root, so the
