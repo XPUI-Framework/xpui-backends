@@ -6,43 +6,26 @@
 //! be *looked* at — a glyph can pass every numeric assertion and still be a
 //! smudge.
 
-use std::sync::{Mutex, MutexGuard};
-
 use xpui::Point;
-use xpui::host::{Canvas, IconRef};
+use xpui::host::{IconRef, Surface};
 use xpui_chrome::Icon;
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::{Framebuffer, assert_screenshot};
 
-/// The installed host is process-wide, so these take turns.
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-/// A backend, **installed**.
+/// A backend, **not** installed.
 ///
-/// `xpui_chrome` paints through `Renderer::`, which reaches the globally
-/// installed host — not through a `&self` parameter. So a test that merely
-/// constructs a backend and calls `draw_icon` on it watches the ink land
-/// somewhere else entirely, and every assertion about "what this backend
-/// drew" passes vacuously against an empty framebuffer. That is exactly what
-/// the first version of this file did.
+/// `xpui_chrome` paints an icon on the canvas it is handed, which is this
+/// backend, so the ink on its framebuffer is ink it drew. Installed, these
+/// tests would also pass if the icons were painted on the installed host
+/// instead, and say nothing about the backend.
 fn backend(width: i32, height: i32) -> &'static Backend<Framebuffer> {
-    let backend = Backend::leak(Framebuffer::new(width, height), Palette::INK_IS_ON);
-    // Safety: serialised by `SERIAL`; nothing has rendered on this backend.
-    unsafe { xpui::host::install(backend) };
-    backend
+    Backend::leak(Framebuffer::new(width, height), Palette::INK_IS_ON)
 }
 
 /// Every icon must draw *something*. One that silently draws nothing is worse
 /// than one that draws badly: the layout reserved space for it.
 #[test]
 fn every_icon_puts_ink_on_the_panel() {
-    let _guard = serial();
     for icon in Icon::ALL {
         let backend = backend(64, 64);
         backend.draw_icon(Point::new(16, 16), IconRef::new(icon.kind()));
@@ -55,7 +38,6 @@ fn every_icon_puts_ink_on_the_panel() {
 /// whatever sits beside it.
 #[test]
 fn every_icon_stays_inside_its_own_box() {
-    let _guard = serial();
     for icon in Icon::ALL {
         let backend = backend(64, 64);
         let spec = IconRef::new(icon.kind());
@@ -75,7 +57,6 @@ fn every_icon_stays_inside_its_own_box() {
 /// is actually drawn — not a request, and never a guess.
 #[test]
 fn the_reported_size_is_the_drawn_size() {
-    let _guard = serial();
     let backend = backend(64, 64);
     let spec = IconRef {
         kind: Icon::Gear.kind(),
@@ -94,7 +75,6 @@ fn the_reported_size_is_the_drawn_size() {
 /// space rather than reserving a hole.
 #[test]
 fn an_unknown_icon_reports_nothing_and_draws_nothing() {
-    let _guard = serial();
     let backend = backend(64, 64);
     let unknown = IconRef::new(9999);
 
@@ -107,7 +87,6 @@ fn an_unknown_icon_reports_nothing_and_draws_nothing() {
 /// smudge. Drawing nothing is the honest answer.
 #[test]
 fn an_icon_too_small_to_read_is_refused() {
-    let _guard = serial();
     let backend = backend(64, 64);
     let tiny = IconRef {
         kind: Icon::Sun.kind(),
@@ -124,7 +103,6 @@ fn an_icon_too_small_to_read_is_refused() {
 /// about "some ink" ever would.
 #[test]
 fn no_two_icons_are_the_same_picture() {
-    let _guard = serial();
     let pixels: Vec<(Icon, Vec<bool>)> = Icon::ALL
         .into_iter()
         .map(|icon| {
@@ -149,7 +127,6 @@ fn no_two_icons_are_the_same_picture() {
 /// only that the file was written would be a test that cannot fail.
 #[test]
 fn the_icon_sheet() {
-    let _guard = serial();
     const SIZES: [i32; 3] = [16, 24, 32];
     const CELL: i32 = 40;
 

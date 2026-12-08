@@ -33,7 +33,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use embedded_graphics::pixelcolor::BinaryColor;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use xpui::host::{Canvas, InputSource};
+use xpui::host::{InputSource, Surface};
 use xpui::{Button, Rect};
 use xpui_eg::{Backend, Palette};
 

@@ -4,7 +4,7 @@
 //! rectangle. This file is the one place that checks the pixels, because a
 //! backend is precisely the thing that turns one into the other.
 
-use xpui::host::{Canvas, FontRole, FontStyle, Ink, Shape, TextMetrics};
+use xpui::host::{FontRole, FontStyle, Ink, Shape, Surface, TextMetrics};
 use xpui::{Point, Rect, Size};
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer as TestDisplay;

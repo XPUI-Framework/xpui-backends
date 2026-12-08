@@ -51,3 +51,25 @@ fn the_stored_answer_is_what_is_reported() {
     let told_not = Backend::new(display(), Palette::INK_IS_ON).with_left_right_keys(false);
     assert!(!told_not.has_left_right_keys());
 }
+
+/// Keys unless told otherwise, and none once told the device is touch only.
+#[test]
+fn a_touch_only_backend_says_it_has_no_keys() {
+    assert!(Backend::new(display(), Palette::INK_IS_ON).has_keys());
+    assert!(
+        !Backend::new(display(), Palette::INK_IS_ON)
+            .touch_only()
+            .has_keys()
+    );
+}
+
+/// No touchscreen unless told, and one once told, or told touch is all.
+#[test]
+fn a_backend_has_a_touchscreen_only_when_told() {
+    let plain = Backend::new(display(), Palette::INK_IS_ON);
+    assert!(!plain.has_touchscreen());
+    let told = Backend::new(display(), Palette::INK_IS_ON).with_touchscreen(true);
+    assert!(told.has_touchscreen());
+    let touch_only = Backend::new(display(), Palette::INK_IS_ON).touch_only();
+    assert!(touch_only.has_touchscreen());
+}

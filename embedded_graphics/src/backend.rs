@@ -62,6 +62,12 @@ pub struct Backend<D: DrawTarget> {
     /// be changed by any key, while one told it does not exist is entered and
     /// left instead.
     pub(crate) left_right_keys: bool,
+    /// Whether the device has keys at all: `true` unless a caller says it
+    /// is touch only (see [`touch_only`](Backend::touch_only)).
+    pub(crate) has_keys: bool,
+    /// Whether the device has a touchscreen: `false` unless a caller says
+    /// so (see [`with_touchscreen`](Backend::with_touchscreen)).
+    pub(crate) has_touchscreen: bool,
 }
 
 // Safety: without `critical-section`, `Guarded` is a bare `RefCell`, so this
@@ -107,6 +113,8 @@ impl<D: DrawTarget> Backend<D> {
             millis: AtomicU32::new(0),
             dirty: AtomicBool::new(true),
             left_right_keys: false,
+            has_keys: true,
+            has_touchscreen: false,
         }
     }
 
@@ -126,6 +134,27 @@ impl<D: DrawTarget> Backend<D> {
     /// exists when it does not cannot be changed by any key.
     pub fn with_left_right_keys(mut self, present: bool) -> Self {
         self.left_right_keys = present;
+        self
+    }
+
+    /// Says the device has no keys, only touch: a screen then starts with no
+    /// focus ring, which no key could move.
+    ///
+    /// Keys are assumed until called, as every device this backend has
+    /// driven has them. It also says the device has a touchscreen.
+    pub fn touch_only(mut self) -> Self {
+        self.has_keys = false;
+        self.has_touchscreen = true;
+        self
+    }
+
+    /// Says whether the device has a touchscreen: what waits for a tap,
+    /// such as a hint shown after a tap on nothing, shows at once without.
+    ///
+    /// `false` until called, or until [`touch_only`](Backend::touch_only)
+    /// says it is all the device has.
+    pub fn with_touchscreen(mut self, present: bool) -> Self {
+        self.has_touchscreen = present;
         self
     }
 

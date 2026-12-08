@@ -9,7 +9,7 @@
 //! interrupts masked on every text measurement, which is why it is a choice.
 //!
 //! **The guard is held for a whole draw call**, not a memory write: on a
-//! display that writes straight through to the panel, `Canvas::clear` puts
+//! display that writes straight through to the panel, `Surface::clear` puts
 //! the entire transfer inside the critical section. Narrowing it means
 //! taking the display out rather than borrowing it — `Backend::loan_display`.
 

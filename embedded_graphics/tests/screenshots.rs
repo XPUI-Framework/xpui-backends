@@ -19,8 +19,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use xpui::screen::Screen;
 use xpui::{
-    App, Button, Hint, List, ListRow, Modal, NavigationScreen, ProgressBar, PushButton, Scrim,
-    ScrollView, Section, Slider, Stepper, Text, Toggle, View, hstack, vstack,
+    App, Button, Element, Hint, List, ListRow, Modal, NavigationScreen, ProgressBar, PushButton,
+    Reading, Scrim, ScrollView, Section, Slider, Stepper, Text, Toggle, hstack, vstack,
 };
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer as TestDisplay;
@@ -68,7 +68,7 @@ struct Shelf;
 impl Screen for Shelf {
     type Message = ();
 
-    fn body(&self) -> impl View<Self::Message> {
+    fn body(&self) -> impl Element<Self::Message> {
         NavigationScreen::new(Text::new("Middlemarch"))
             .title("Shelf 3")
             .toolbar([PushButton::new("New Shelf", ()), PushButton::new("?", ())])
@@ -85,7 +85,7 @@ struct Settings {
 impl Screen for Settings {
     type Message = ();
 
-    fn body(&self) -> impl View<Self::Message> {
+    fn body(&self) -> impl Element<Self::Message> {
         NavigationScreen::new(vstack![12;
             List::new()
                 .push(ListRow::new("Wi-Fi").value("Off").on_tap(()))
@@ -111,11 +111,11 @@ struct Light {
 impl Screen for Light {
     type Message = i32;
 
-    fn body(&self) -> impl View<Self::Message> {
+    fn body(&self) -> impl Element<Self::Message> {
         NavigationScreen::new(vstack![16;
             hstack![8; Text::new("Brightness").bold(), Text::new("60%")],
             Stepper::new(self.level).on_change(|v| v),
-            Slider::new(self.level, 100).on_change(|v| v),
+            Slider::new(Reading { value: self.level, max: 100 }).on_change(|v| v),
         ])
         .title("Light")
         .hints(Hint::Standard, Hint::text("Save"), Hint::None, Hint::None)
@@ -137,7 +137,7 @@ struct Picker {
 impl Screen for Picker {
     type Message = usize;
 
-    fn body(&self) -> impl View<Self::Message> {
+    fn body(&self) -> impl Element<Self::Message> {
         NavigationScreen::new(
             List::new()
                 .push(ListRow::new("Font").value("Serif").on_tap(0))
@@ -165,7 +165,7 @@ struct LongPage;
 impl Screen for LongPage {
     type Message = usize;
 
-    fn body(&self) -> impl View<Self::Message> {
+    fn body(&self) -> impl Element<Self::Message> {
         NavigationScreen::new(ScrollView::new(vstack![10;
             Section::new("Display", List::new()
                 .push(ListRow::new("Brightness").value("60%").on_tap(0))

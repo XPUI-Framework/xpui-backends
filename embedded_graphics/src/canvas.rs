@@ -4,7 +4,7 @@ use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{Line, PrimitiveStyle};
 use u8g2_fonts::types::{FontColor, VerticalPosition};
 
-use xpui::host::{Canvas, FontId, FontStyle, IconRef, Ink, Shape};
+use xpui::host::{FontId, FontStyle, IconRef, Ink, Shape, Surface};
 use xpui::{Point, Rect, Size};
 
 use crate::backend::Backend;
@@ -53,7 +53,7 @@ impl<D: DrawTarget> Backend<D> {
         });
     }
 
-    /// Text in `ink` from its top-left: see [`Canvas::draw_text`].
+    /// Text in `ink` from its top-left: see [`Surface::draw_text`].
     fn text(&self, origin: Point, text: &str, font: FontId, style: FontStyle, ink: D::Color) {
         let resolved = self.fonts().face(font, style);
         let colour = FontColor::Transparent(ink);
@@ -91,7 +91,7 @@ impl<D: DrawTarget> Backend<D> {
     }
 }
 
-impl<D: DrawTarget> Canvas for Backend<D> {
+impl<D: DrawTarget> Surface for Backend<D> {
     /// The panel's size, remembered rather than asked for.
     ///
     /// Captured once from the display, so it still answers while the display
@@ -209,7 +209,7 @@ impl<D: DrawTarget> Canvas for Backend<D> {
         // Drawn from lines and rectangles rather than blitted from an asset
         // set: this backend has no assets, and a stored bitmap would cost
         // flash on a board that has two megabytes of it.
-        xpui_chrome::draw_icon(origin, icon);
+        xpui_chrome::draw_icon(self, origin, icon);
     }
 
     fn icon_size(&self, icon: IconRef) -> i32 {

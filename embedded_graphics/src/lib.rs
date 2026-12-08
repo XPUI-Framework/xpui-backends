@@ -8,7 +8,7 @@
 //! # use embedded_graphics::pixelcolor::BinaryColor;
 //! # use embedded_graphics::prelude::*;
 //! # use embedded_graphics::primitives::Rectangle;
-//! # use xpui::{App, Button, Screen, Text, View};
+//! # use xpui::{App, Button, Element, Screen, Text};
 //! # use xpui_eg::{Backend, Palette};
 //! # /// Whatever driver you already have: a panel, an OLED, a colour TFT.
 //! # struct MyPanel;
@@ -26,7 +26,7 @@
 //! # impl MainMenu { fn new() -> Self { MainMenu } }
 //! # impl Screen for MainMenu {
 //! #     type Message = ();
-//! #     fn body(&self) -> impl View<()> { Text::new("Main menu") }
+//! #     fn body(&self) -> impl Element<()> { Text::new("Main menu") }
 //! #     fn update(&mut self, _message: ()) {}
 //! # }
 //! # fn millis_since_boot() -> u32 { 0 }

@@ -17,7 +17,7 @@ xpui-embedded-graphics = { git = "https://github.com/XPUI-Framework/xpui-backend
 # use embedded_graphics::pixelcolor::BinaryColor;
 # use embedded_graphics::prelude::*;
 # use embedded_graphics::primitives::Rectangle;
-# use xpui::{App, Button, Screen, Text, View};
+# use xpui::{App, Button, Element, Screen, Text};
 # use xpui_eg::{Backend, Palette};
 # /// Whatever driver you already have: a panel, an OLED, a colour TFT.
 # struct MyPanel;
@@ -35,7 +35,7 @@ xpui-embedded-graphics = { git = "https://github.com/XPUI-Framework/xpui-backend
 # impl MainMenu { fn new() -> Self { MainMenu } }
 # impl Screen for MainMenu {
 #     type Message = ();
-#     fn body(&self) -> impl View<()> { Text::new("Main menu") }
+#     fn body(&self) -> impl Element<()> { Text::new("Main menu") }
 #     fn update(&mut self, _message: ()) {}
 # }
 # fn millis_since_boot() -> u32 { 0 }
@@ -55,7 +55,7 @@ while app.is_running() {
 }
 ```
 
-It supplies `Canvas` and `TextMetrics` itself — the contract for all five is
+It supplies `Surface` and `TextMetrics` itself — the contract for all five is
 [`docs/host.md`](https://github.com/XPUI-Framework/xpui-framework/blob/main/docs/host.md) — `InputSource` and `Clock` from
 whatever you feed it — bar `has_left_right_keys`, which is a fact about the
 hardware and so is **told** to it: `with_left_right_keys(true)`. Left unsaid it
@@ -63,6 +63,12 @@ answers `false`, which costs a keystroke on a device that has the pair and is
 the only direction that stays usable if it is wrong. It takes `Chrome` from
 [`xpui-chrome`](https://github.com/XPUI-Framework/xpui-chrome/tree/main) — so a list, a dialog and a slider look like
 something without you drawing one.
+
+**The backend is the firmware's.** Whatever owns the display builds it,
+installs it and drives the loop, and can draw on it, or on the display itself
+through `with_display`, as it could with the driver it already had. A screen
+or a component never holds it: it draws through its views, and art goes on a
+`Canvas`, with the `Pen` it is handed.
 
 ## Checking it
 

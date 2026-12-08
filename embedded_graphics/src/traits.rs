@@ -53,6 +53,17 @@ impl<D: DrawTarget> InputSource for Backend<D> {
         self.left_right_keys
     }
 
+    /// `false` once the caller said [`touch_only`](crate::Backend::touch_only).
+    fn has_keys(&self) -> bool {
+        self.has_keys
+    }
+
+    /// `true` once the caller said [`with_touchscreen`](crate::Backend::with_touchscreen)
+    /// or [`touch_only`](crate::Backend::touch_only).
+    fn has_touchscreen(&self) -> bool {
+        self.has_touchscreen
+    }
+
     fn tap(&self) -> Option<Point> {
         self.frame.with_ref(|frame| frame.input.tap_at())
     }

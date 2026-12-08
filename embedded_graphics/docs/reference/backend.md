@@ -30,12 +30,18 @@ pub struct Backend<D: DrawTarget>
 ```
 
 `D` is the display: a panel driver, an OLED, a colour TFT, or
-`xpui_screenshot::Framebuffer` in a test. The backend supplies `Canvas` and
+`xpui_screenshot::Framebuffer` in a test. The backend supplies `Surface` and
 `TextMetrics` itself, `InputSource` and `Clock` from what the caller feeds it,
 and `Chrome` from `xpui-chrome`, so a list, a dialog and a slider look like
 something without anyone drawing one.
 
-**`Canvas::clear` fills the whole panel and ignores any clip.** It writes the
+**The backend is the firmware's.** Whatever owns the display builds it,
+installs it and drives the loop, and can draw on it, or on the display itself
+through `with_display`, as it could with the driver it already had. A screen
+or a component never holds it: it draws through its views, and art goes on a
+`Canvas`, with the `Pen` it is handed.
+
+**`Surface::clear` fills the whole panel and ignores any clip.** It writes the
 background straight to the display, however small a clip is set at the time;
 every other primitive draws through the clip.
 
@@ -46,6 +52,8 @@ every other primitive draws through the clip.
 | [`with_labels`](#xpui_egbackendwith_labels) | the words in the hint bar | `Labels::ENGLISH` |
 | [`with_keys`](#xpui_egbackendwith_keys) | what the keys along the bottom edge mean | `KeyRow::READER` |
 | [`with_left_right_keys`](#xpui_egbackendwith_left_right_keys) | whether the device has a Left/Right pair | `false` |
+| [`touch_only`](#xpui_egbackendtouch_only) | that the device has no keys, only touch | keys |
+| [`with_touchscreen`](#xpui_egbackendwith_touchscreen) | whether the device has a touchscreen | `false` |
 
 **The caller drives the frame.** A loop calls
 [`begin_frame`](#xpui_egbackendbegin_frame) with the clock, reports whatever
@@ -61,7 +69,7 @@ the pixels with [`with_display`](#xpui_egbackendwith_display) or
 **Example — a frame, driven by hand**
 
 ```rust
-use xpui::{App, Button, NavigationScreen, Screen, Text, View};
+use xpui::{App, Button, Element, NavigationScreen, Screen, Text};
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer;
 
@@ -70,7 +78,7 @@ struct Hello;
 impl Screen for Hello {
     type Message = ();
 
-    fn body(&self) -> impl View<()> {
+    fn body(&self) -> impl Element<()> {
         NavigationScreen::new(Text::new("Hello"))
     }
 
@@ -203,6 +211,28 @@ no idea what is around the display it was handed.
 > `false` until called, the safe direction. A control told the pair exists
 > when it does not cannot be changed by any key; one told it does not exist is
 > entered and left instead, which costs a keystroke.
+
+#### `xpui_eg::Backend::touch_only`
+
+Says the device has no keys, only touch: a screen then starts with no focus ring, which no key could move.
+
+```text
+pub fn touch_only(self) -> Self
+```
+
+Keys are assumed until called, as every device this backend has driven has
+them. It also says the device has a touchscreen.
+
+#### `xpui_eg::Backend::with_touchscreen`
+
+Says whether the device has a touchscreen: what waits for a tap, such as a hint shown after a tap on nothing, shows at once without.
+
+```text
+pub fn with_touchscreen(self, present: bool) -> Self
+```
+
+`false` until called, or until [`touch_only`](#xpui_egbackendtouch_only)
+says it is all the device has.
 
 ### Reading its configuration
 
