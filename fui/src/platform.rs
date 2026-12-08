@@ -28,6 +28,25 @@ pub trait Platform: Sync {
     /// differently is a disagreement nothing here can detect.
     fn has_left_right_keys(&self) -> bool;
 
+    /// Whether the device has keys at all; see
+    /// [`InputSource::has_keys`](xpui::host::InputSource::has_keys).
+    ///
+    /// `true` unless overridden: every device a FreeInkUI firmware drives
+    /// has keys. A touch-only one answers `false`, and a screen then starts
+    /// with no focus ring.
+    fn has_keys(&self) -> bool {
+        true
+    }
+
+    /// Whether the device has a touchscreen at all; see
+    /// [`InputSource::has_touchscreen`](xpui::host::InputSource::has_touchscreen).
+    ///
+    /// `false` unless overridden, as every touch method here answers
+    /// "nothing" unless overridden: a firmware that reports taps says so.
+    fn has_touchscreen(&self) -> bool {
+        false
+    }
+
     /// Whether *this frame* carries a touch — not whether the device has a
     /// touchscreen.
     ///
@@ -85,6 +104,9 @@ impl Platform for NoInput {
         false
     }
     fn has_left_right_keys(&self) -> bool {
+        false
+    }
+    fn has_keys(&self) -> bool {
         false
     }
 }

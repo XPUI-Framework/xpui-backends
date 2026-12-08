@@ -66,7 +66,7 @@ reason worth knowing before changing it.
 
 ## What does not go through a component at all
 
-The `Canvas` half of the backend — text, fills, strokes, lines, the dither, the
+The `Surface` half of the backend — text, fills, strokes, lines, the dither, the
 scrim and 1-bit bitmaps — lands on `freeink::ui::DisplayTarget` directly. These
 are irreducible under any framework: draw a string, draw a line, blit a bitmap.
 

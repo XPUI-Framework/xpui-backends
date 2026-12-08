@@ -155,7 +155,7 @@ pub unsafe extern "C" fn xpui_screen_destroy(handle: *mut c_void) {
 ///
 /// ```rust
 /// use xpui::screen::Screen;
-/// use xpui::{NavigationScreen, Text, View};
+/// use xpui::{Element, NavigationScreen, Text};
 /// use xpui_fui::register_screen;
 ///
 /// struct MainMenu;
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn xpui_screen_destroy(handle: *mut c_void) {
 ///
 /// impl Screen for MainMenu {
 ///     type Message = ();
-///     fn body(&self) -> impl View<()> {
+///     fn body(&self) -> impl Element<()> {
 ///         NavigationScreen::new(Text::new("Main menu")).title("Menu")
 ///     }
 ///     fn update(&mut self, _message: ()) {}

@@ -56,6 +56,14 @@ impl<P: Platform> InputSource for Backend<P> {
         self.platform.has_left_right_keys()
     }
 
+    fn has_keys(&self) -> bool {
+        self.platform.has_keys()
+    }
+
+    fn has_touchscreen(&self) -> bool {
+        self.platform.has_touchscreen()
+    }
+
     fn tap(&self) -> Option<Point> {
         self.platform.tap()
     }

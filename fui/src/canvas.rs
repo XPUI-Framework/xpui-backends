@@ -1,6 +1,6 @@
 //! Painting: every primitive `xpui` asks a backend for, forwarded to the shim.
 
-use xpui::host::{Canvas, FontId, FontStyle, IconRef, Ink, Shape, raster};
+use xpui::host::{FontId, FontStyle, IconRef, Ink, Shape, Surface, raster};
 use xpui::{Point, Rect, Size};
 
 use crate::backend::Backend;
@@ -31,7 +31,7 @@ fn native(area: Rect, radius: i32, ink: Ink) -> bool {
         && area.height() <= FAR
 }
 
-impl<P: Platform> Canvas for Backend<P> {
+impl<P: Platform> Surface for Backend<P> {
     fn screen_size(&self) -> Size {
         Size::new(raw::xpui_fui_screen_width(), raw::xpui_fui_screen_height())
     }

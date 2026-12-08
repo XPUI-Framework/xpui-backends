@@ -12,7 +12,7 @@
 //! - a font this build compiled out must draw nothing rather than substituting
 
 use xpui::host::{
-    Canvas, Chrome, FontId, FontRole, FontStyle, Hint, IconRef, Ink, RowField, Shape, TextMetrics,
+    Chrome, FontId, FontRole, FontStyle, Hint, IconRef, Ink, RowField, Shape, Surface, TextMetrics,
 };
 use xpui::{Point, Rect, Size};
 use xpui_fui::testing::{self, Call};

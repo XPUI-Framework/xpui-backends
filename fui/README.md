@@ -45,6 +45,11 @@ A firmware compiles two sources, `cpp/xpui_fui.cpp` and FreeInkUI's own
 cannot supply: whatever drives the panel already knows whether a button was
 pressed, so it implements those five methods and the backend forwards to it.
 
+**The backend is the firmware's.** The firmware that attaches the
+framebuffer and installs the backend holds the panel either way. A screen,
+created through the C ABI, never holds the backend: it draws through its
+views, and art goes on a `Canvas`, with the `Pen` it is handed.
+
 ## Requirements
 
 The C++ half needs the FreeInkUI headers, `<freeink-sdk>/libs/ui/FreeInkUI/include`,

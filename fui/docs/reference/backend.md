@@ -26,10 +26,15 @@ The backend, stateless because everything it needs lives on the C++ side, bound 
 pub struct Backend<P: Platform + 'static>
 ```
 
-It implements all five host traits: `Canvas`, `TextMetrics` and `Chrome` by
+It implements all five host traits: `Surface`, `TextMetrics` and `Chrome` by
 calling the [C ABI](raw.md), `InputSource` and `Clock` by forwarding to `P`.
 Because it holds only a `&'static P`, it can be a `static` itself, built in
 `const` context.
+
+**The backend is the firmware's.** The firmware that attaches the
+framebuffer and installs the backend holds the panel either way. A screen,
+created through the C ABI, never holds the backend: it draws through its
+views, and art goes on a `Canvas`, with the `Pen` it is handed.
 
 **Example — wiring it up**
 
@@ -205,6 +210,28 @@ answer it for every board they describe, as `Board::has_left_right_keys`.
 Each answers "nothing happened" unless overridden, which is right for a device
 without a touchscreen.
 
+#### `xpui_fui::Platform::has_keys`
+
+Whether the device has keys at all; see `InputSource::has_keys`.
+
+```text
+fn has_keys(&self) -> bool
+```
+
+`true` unless overridden: every device a FreeInkUI firmware drives has keys.
+A touch-only one answers `false`, and a screen then starts with no focus ring.
+
+#### `xpui_fui::Platform::has_touchscreen`
+
+Whether the device has a touchscreen at all; see [`InputSource::has_touchscreen`](xpui::host::InputSource::has_touchscreen).
+
+```text
+fn has_touchscreen(&self) -> bool
+```
+
+`false` unless overridden, as every touch method here answers "nothing"
+unless overridden: a firmware that reports taps says so.
+
 #### `xpui_fui::Platform::has_touch`
 
 Whether *this frame* carries a touch — not whether the device has a touchscreen.
@@ -300,7 +327,7 @@ one declaration on the C++ side.
 
 ```rust
 use xpui::screen::Screen;
-use xpui::{NavigationScreen, Text, View};
+use xpui::{Element, NavigationScreen, Text};
 use xpui_fui::register_screen;
 
 struct MainMenu;
@@ -314,7 +341,7 @@ impl MainMenu {
 impl Screen for MainMenu {
     type Message = ();
 
-    fn body(&self) -> impl View<()> {
+    fn body(&self) -> impl Element<()> {
         NavigationScreen::new(Text::new("Main menu")).title("Menu")
     }
 

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use xpui::screen::{Driver, Runtime, Screen};
-use xpui::{NavigationScreen, Text, View};
+use xpui::{Element, NavigationScreen, Text};
 use xpui_fui::lifecycle::{
     handle_for, into_handle, reclaim, xpui_screen_destroy, xpui_screen_home_gesture,
     xpui_screen_loop, xpui_screen_on_enter, xpui_screen_on_exit, xpui_screen_render,
@@ -66,14 +66,15 @@ impl Drop for Probe {
 impl Screen for Probe {
     type Message = ();
 
-    fn body(&self) -> impl View<Self::Message> {
+    fn body(&self) -> impl Element<Self::Message> {
         NavigationScreen::new(Text::new("probe")).title("Probe")
     }
 
     fn update(&mut self, _message: Self::Message) {}
 
-    fn tick(&mut self) {
+    fn tick(&self) -> Option<Self::Message> {
         FRAMES.fetch_add(1, Ordering::Relaxed);
+        None
     }
 
     fn on_enter(&mut self) {

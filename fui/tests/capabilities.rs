@@ -57,6 +57,39 @@ fn the_backend_reports_what_the_firmware_says() {
         !without_pair.has_left_right_keys(),
         "and so must one that says it does not"
     );
+    assert!(with_pair.has_keys(), "keys, unless the firmware says not");
+    assert!(
+        !with_pair.has_touchscreen(),
+        "no touchscreen, unless the firmware says so"
+    );
+}
+
+/// A firmware that reports taps says it has a touchscreen, and is believed.
+#[test]
+fn a_touchscreen_is_what_the_firmware_says() {
+    struct Touch;
+    impl Platform for Touch {
+        fn millis(&self) -> u32 {
+            0
+        }
+        fn was_pressed(&self, _button: Button) -> bool {
+            false
+        }
+        fn is_pressed(&self, _button: Button) -> bool {
+            false
+        }
+        fn was_released(&self, _button: Button) -> bool {
+            false
+        }
+        fn has_left_right_keys(&self) -> bool {
+            false
+        }
+        fn has_touchscreen(&self) -> bool {
+            true
+        }
+    }
+    static TOUCH: Touch = Touch;
+    assert!(Backend::new(&TOUCH).has_touchscreen());
 }
 
 /// A panel that only displays reports no keys.
@@ -70,6 +103,8 @@ fn a_panel_with_no_input_has_no_keys() {
     let backend: Backend<xpui_fui::NoInput> = Backend::new(&NONE);
 
     assert!(!backend.has_left_right_keys());
+    assert!(!backend.has_keys());
+    assert!(!backend.has_touchscreen());
     assert!(!backend.has_touch());
     assert_eq!(backend.tap(), None::<Point>);
     assert_eq!(backend.swipe(), SwipeDir::None);

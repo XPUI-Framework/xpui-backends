@@ -31,7 +31,7 @@ error, so a handle only ever comes from [`into_handle`](#xpui_fuilifecycleinto_h
 
 ```rust
 use xpui::screen::Screen;
-use xpui::{NavigationScreen, Text, View};
+use xpui::{Element, NavigationScreen, Text};
 use xpui_fui::lifecycle::{
     into_handle, xpui_screen_destroy, xpui_screen_home_gesture, xpui_screen_loop,
     xpui_screen_on_enter, xpui_screen_on_exit, xpui_screen_render,
@@ -46,7 +46,7 @@ struct About;
 impl Screen for About {
     type Message = ();
 
-    fn body(&self) -> impl View<()> {
+    fn body(&self) -> impl Element<()> {
         NavigationScreen::new(Text::new("Version 1.4.2")).title("About")
     }
 
@@ -112,14 +112,14 @@ handle.
 
 ```rust
 use xpui::screen::Screen;
-use xpui::{Text, View};
+use xpui::{Element, Text};
 use xpui_fui::lifecycle::{into_handle, reclaim};
 
 struct Declined;
 
 impl Screen for Declined {
     type Message = ();
-    fn body(&self) -> impl View<()> {
+    fn body(&self) -> impl Element<()> {
         Text::new("never shown")
     }
     fn update(&mut self, _message: ()) {}
