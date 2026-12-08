@@ -8,7 +8,7 @@ already own your panel?
 Take [`xpui-embedded-graphics`](../embedded_graphics/). It draws every pixel
 itself through any [`embedded-graphics`](https://crates.io/crates/embedded-graphics) `DrawTarget` — a driver crate for an
 e-paper panel, an OLED over SPI, a colour TFT, the desktop simulator's window.
-It supplies `Canvas` and `TextMetrics` from the [u8g2](https://github.com/olikraus/u8g2) faces it ships, takes
+It supplies `Surface` and `TextMetrics` from the [u8g2](https://github.com/olikraus/u8g2) faces it ships, takes
 `Chrome` from `xpui-chrome`, and takes `InputSource` and `Clock` from whatever
 you feed it. Nothing else has to exist: a bare-metal firmware with a panel
 driver and a button poll is a complete host.
@@ -36,7 +36,7 @@ Take [`xpui-dessen`](../dessen/). [Dessen](https://github.com/Free-Ink/dessen)
 runs small sandboxed RV32IM binaries inside CrossPoint and FreeInk firmware,
 launched from the SD card instead of flashed. The firmware owns the panel and
 draws through FreeInkUI; an app reaches it only through dessen's system calls.
-The backend answers `Canvas` and `TextMetrics` with those calls, takes
+The backend answers `Surface` and `TextMetrics` with those calls, takes
 `Chrome` from `xpui-chrome`, and turns each finished dessen event into the
 frames `InputSource` and `Clock` answer. Apps build for
 `riscv32im-unknown-none-elf`, and one `app.bin` runs on every board, whatever
