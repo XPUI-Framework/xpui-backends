@@ -28,3 +28,8 @@ inspect = ["xpui/inspect"]
 xpui.workspace = true
 xpui-chrome.workspace = true
 dessen.workspace = true
+
+[dev-dependencies]
+# `tests/board.rs` measures a board component with `xpui::testing::lower`. A
+# **dev**-dependency, so an app linking this crate never gets `testing`.
+xpui = { workspace = true, features = ["testing"] }

@@ -17,7 +17,7 @@ use std::vec::Vec;
 
 use dessen::{DSN_FONT_BODY, DSN_FONT_SMALL};
 
-use crate::Device;
+use crate::{Backend, Device, Installed};
 
 /// One recorded call, with its arguments in dessen's safe-area coordinates.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,6 +108,21 @@ static TEST: Mutex<()> = Mutex::new(());
 
 fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A backend for `device` that is not installed, for a test that calls the
+/// host directly.
+///
+/// Only off `riscv32`, like the rest of this module: code that reaches for it
+/// does not build for a device, where an app draws only through its views.
+pub fn backend(device: Device) -> Backend {
+    Backend::new(device)
+}
+
+/// The backend behind `installed`, for a test that reads what the app was
+/// given or calls the host it runs on.
+pub fn installed(installed: Installed) -> &'static Backend {
+    installed.backend
 }
 
 /// Serialises tests that use the doubles or install a host.

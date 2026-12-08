@@ -6,13 +6,13 @@ use dessen::{
     DSN_EV_PREV, DSN_EV_SIDEWAYS, DSN_EV_TAP, DSN_FONT_BODY, DSN_FONT_SMALL, DSN_FONT_TITLE,
     DSN_LIGHT_GRAY, DSN_SCRIM, DSN_TEXT_BOLD, DSN_TEXT_INVERTED, DSN_WHITE,
 };
-use xpui::host::{Canvas, FontRole, FontStyle, Ink, InputSource, Shape, TextMetrics};
+use xpui::host::{FontRole, FontStyle, Ink, InputSource, Shape, Surface, TextMetrics};
 use xpui::{
-    App, Button, List, ListRow, Modifiers, NavigationScreen, Point, Rect, Screen, Size, Text, View,
-    vstack,
+    App, Button, Element, InputMask, List, ListRow, Modifiers, NavigationScreen, Point, Rect,
+    Screen, Size, Text, vstack,
 };
 use xpui_dessen::testing::{self, Op};
-use xpui_dessen::{Backend, Device};
+use xpui_dessen::{Device, Installed};
 
 const PORTRAIT: Device = Device {
     width: 480,
@@ -36,7 +36,7 @@ fn hints(ops: &[Op]) -> Option<[String; 4]> {
     })
 }
 
-fn install(device: Device) -> &'static Backend {
+fn install(device: Device) -> Installed {
     testing::reset(device);
     xpui_dessen::install()
 }
@@ -60,7 +60,7 @@ fn shows(ops: &[Op], label: &str) -> bool {
 #[test]
 fn text_is_drawn_top_left_in_the_role_font() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     let ui = backend.font(FontRole::Ui);
     let small = backend.font(FontRole::UiSmall);
     assert!(ui.is_available() && small.is_available(), "no id may be 0");
@@ -84,7 +84,7 @@ fn text_is_drawn_top_left_in_the_role_font() {
 #[test]
 fn images_are_drawn_as_dessen_masks_without_a_copy() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     // 10 pixels wide: two bytes a row. xpui's bit 0 is ink, and so is the
     // mask format's, so the bytes reach dessen as they are, inked black.
     let image = [0x00, 0xff, 0xf0, 0x0f];
@@ -100,7 +100,7 @@ fn images_are_drawn_as_dessen_masks_without_a_copy() {
 #[test]
 fn a_fill_is_one_dessen_call_in_its_paint() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     let button = Rect::new(10, 20, 100, 40);
 
     backend.fill_shape(button, Shape::Capsule, Ink::Black);
@@ -123,7 +123,7 @@ fn a_fill_is_one_dessen_call_in_its_paint() {
 #[test]
 fn strokes_lines_and_triangles_are_drawn_in_rows_in_their_paint() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     let button = Rect::new(10, 20, 100, 40);
 
     backend.stroke_shape(button, Shape::Rounded(8), 2, Ink::Grey);
@@ -147,7 +147,7 @@ fn strokes_lines_and_triangles_are_drawn_in_rows_in_their_paint() {
 #[test]
 fn the_title_role_is_dessens_title_face() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     let title = backend.font(FontRole::Title);
     backend.draw_text(Point::new(0, 0), "42", title, FontStyle::Regular);
     assert_eq!(
@@ -159,7 +159,7 @@ fn the_title_role_is_dessens_title_face() {
 #[test]
 fn white_text_is_dessen_inverted_text() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     let ui = backend.font(FontRole::Ui);
     backend.draw_text_ink(Point::new(4, 5), "Go", ui, FontStyle::Bold, Ink::White);
     backend.draw_text_ink(Point::new(4, 5), "Go", ui, FontStyle::Regular, Ink::Black);
@@ -192,7 +192,7 @@ struct Settings {
 impl Screen for Settings {
     type Message = Msg;
 
-    fn body(&self) -> impl View<Msg> {
+    fn body(&self) -> impl Element<Msg> {
         let sleep = if self.slept { "now" } else { "5 min" };
         NavigationScreen::new(
             List::new()
@@ -286,7 +286,7 @@ struct Holdable {
 impl Screen for Holdable {
     type Message = ();
 
-    fn body(&self) -> impl View<()> {
+    fn body(&self) -> impl Element<()> {
         let label = if self.presses == 0 {
             String::from("Hold me")
         } else {
@@ -347,6 +347,53 @@ fn a_long_press_acts_once() {
     );
 }
 
+/// A label that answers a long press only: a tap, or the lift that ends a
+/// hold, reaches it as nothing, so only a long press counts.
+struct HoldOnly {
+    holds: u32,
+}
+
+impl Screen for HoldOnly {
+    type Message = ();
+
+    fn body(&self) -> impl Element<()> {
+        let label = format!("Holds {}", self.holds);
+        let held = Text::new(label).on_tap(()).accepting(InputMask::LONG_PRESS);
+        NavigationScreen::new(vstack![0; held])
+    }
+
+    fn update(&mut self, _message: ()) {
+        self.holds += 1;
+    }
+}
+
+/// Runs a fresh `HoldOnly` through `run` with an event of `kind` at its label.
+fn hold_only_after(backend: Installed, kind: u32) -> Vec<Op> {
+    xpui_dessen::run(backend, App::new(HoldOnly { holds: 0 }));
+    let label = texts(&testing::take_ops())
+        .into_iter()
+        .find(|(_, _, s)| s == "Holds 0");
+    let (x, y, _) = label.expect("the label is painted");
+    testing::events(&[kind | (x as u32 + 2) << 8 | (y as u32 + 2) << 20]);
+    xpui_dessen::run(backend, App::new(HoldOnly { holds: 0 }));
+    testing::take_ops()
+}
+
+#[test]
+fn a_long_press_reaches_xpui_as_a_long_press() {
+    let _guard = testing::lock();
+    let backend = install(PORTRAIT);
+    // The held frames, a tick each, a hold step apart: without them the
+    // lift alone would be a tap, which this label does not answer.
+    let ops = hold_only_after(backend, DSN_EV_LONG_PRESS as u32);
+    assert!(
+        shows(&ops, "Holds 1"),
+        "the hold reached xpui as a long press"
+    );
+    let ops = hold_only_after(backend, DSN_EV_TAP as u32);
+    assert!(!shows(&ops, "Holds 1"), "a tap is not a long press");
+}
+
 #[test]
 fn a_long_press_where_nothing_holds_is_a_tap() {
     let _guard = testing::lock();
@@ -372,18 +419,43 @@ fn where_the_host_shows_no_hints_none_are_asked_for() {
             has_buttons,
             ..PORTRAIT
         };
-        let backend = install(device);
+        let installed = install(device);
+        let backend = testing::installed(installed);
         assert_eq!(backend.device(), device);
-        xpui_dessen::run(backend, settings());
+        xpui_dessen::run(installed, settings());
         let ops = testing::take_ops();
         assert!(shows(&ops, "Frontlight") && hints(&ops).is_none());
     }
 }
 
 #[test]
+fn a_board_without_buttons_has_no_keys() {
+    let _guard = testing::lock();
+    for has_buttons in [true, false] {
+        let backend = testing::installed(install(Device {
+            has_buttons,
+            ..PORTRAIT
+        }));
+        assert_eq!(backend.has_keys(), has_buttons, "keys as dsn_device says");
+    }
+}
+
+#[test]
+fn a_board_has_a_touchscreen_as_dsn_device_says() {
+    let _guard = testing::lock();
+    for has_touch in [true, false] {
+        let backend = testing::installed(install(Device {
+            has_touch,
+            ..PORTRAIT
+        }));
+        assert_eq!(backend.has_touchscreen(), has_touch);
+    }
+}
+
+#[test]
 fn the_hint_band_comes_from_dsn_device() {
     let _guard = testing::lock();
-    let backend = install(BUTTONS_ONLY);
+    let backend = testing::installed(install(BUTTONS_ONLY));
     assert_eq!(backend.device().hint_height, 40);
     assert_eq!(
         xpui::host::Chrome::metric(backend, xpui::host::ThemeMetric::ButtonHintsHeight),
@@ -394,7 +466,7 @@ fn the_hint_band_comes_from_dsn_device() {
 #[test]
 fn a_clip_reaches_dessen_and_lifting_it_is_a_negative_width() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     testing::take_ops();
     backend.set_clip(Some(Rect::new(4, 8, 100, 50)));
     backend.set_clip(Some(Rect::new(4, 8, -3, 50)));
@@ -414,7 +486,8 @@ fn a_clip_reaches_dessen_and_lifting_it_is_a_negative_width() {
 #[test]
 fn a_sideways_key_is_left_or_right_and_turns_the_pair_on() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let installed = install(PORTRAIT);
+    let backend = testing::installed(installed);
     let button = |event: u32| xpui_dessen::input::frames(event).0[0].button;
     assert_eq!(button(DSN_EV_PREV as u32), Some(Button::Up));
     assert_eq!(
@@ -428,14 +501,14 @@ fn a_sideways_key_is_left_or_right_and_turns_the_pair_on() {
 
     assert!(!backend.has_left_right_keys(), "unknown until one arrives");
     testing::events(&[DSN_EV_NEXT as u32 | DSN_EV_SIDEWAYS]);
-    xpui_dessen::run(backend, settings());
+    xpui_dessen::run(installed, settings());
     assert!(backend.has_left_right_keys());
 }
 
 #[test]
 fn the_bar_is_one_body_line_and_eight_pixels_each_side() {
     let _guard = testing::lock();
-    let backend = install(PORTRAIT);
+    let backend = testing::installed(install(PORTRAIT));
     assert_eq!(
         xpui::host::Chrome::metric(backend, xpui::host::ThemeMetric::HeaderHeight),
         testing::line_height(DSN_FONT_BODY) + 16

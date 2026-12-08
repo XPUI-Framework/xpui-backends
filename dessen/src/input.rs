@@ -55,50 +55,53 @@ pub struct Frame {
 /// frame of nothing that would still advance `xpui`'s state.
 pub fn frames(event: u32) -> ([Frame; 4], usize) {
     let mut out = [Frame::default(); 4];
-    let point = Point::new(ev_x(event), ev_y(event));
-    let button = |b| Frame {
-        button: Some(b),
-        ..Frame::default()
+    let Some((held, point, last)) = decode(event) else {
+        return (out, 0);
     };
-    let swipe = |s| Frame {
-        swipe: s,
-        ..Frame::default()
-    };
-    let lift = Frame {
-        tap: Some(point),
-        released: true,
-        ..Frame::default()
-    };
-    let sideways = event & DSN_EV_SIDEWAYS != 0;
-    let len = match ev_type(event) {
-        DSN_EV_CONFIRM => put(&mut out, &[button(Button::Confirm)]),
-        DSN_EV_BACK => put(&mut out, &[button(Button::Back)]),
-        // Left and Right arrive as Prev and Next marked sideways; a firmware
-        // that does not mark them sends every key as Up or Down.
-        DSN_EV_PREV if sideways => put(&mut out, &[button(Button::Left)]),
-        DSN_EV_NEXT if sideways => put(&mut out, &[button(Button::Right)]),
-        DSN_EV_PREV => put(&mut out, &[button(Button::Up)]),
-        DSN_EV_NEXT => put(&mut out, &[button(Button::Down)]),
-        DSN_EV_TAP => put(&mut out, &[lift]),
-        DSN_EV_LONG_PRESS => {
-            let held = Frame {
-                held: Some(point),
-                ..Frame::default()
-            };
-            put(&mut out, &[held, held, held, lift])
-        }
-        DSN_EV_SWIPE_UP => put(&mut out, &[swipe(SwipeDir::Up)]),
-        DSN_EV_SWIPE_DOWN => put(&mut out, &[swipe(SwipeDir::Down)]),
-        DSN_EV_SWIPE_LEFT => put(&mut out, &[swipe(SwipeDir::Left)]),
-        DSN_EV_SWIPE_RIGHT => put(&mut out, &[swipe(SwipeDir::Right)]),
-        _ => 0,
-    };
-    (out, len)
+    for frame in out.iter_mut().take(held) {
+        frame.held = Some(point);
+    }
+    if let Some(frame) = out.get_mut(held) {
+        *frame = last;
+    }
+    (out, held + 1)
 }
 
-fn put(out: &mut [Frame; 4], frames: &[Frame]) -> usize {
-    out[..frames.len()].copy_from_slice(frames);
-    frames.len()
+/// What one dessen event becomes: `held` frames of a finger resting at
+/// `point`, then `last`; `None` for an event this backend does not know.
+///
+/// [`frames`] spelled out, for the loop that feeds them: an array of frames
+/// built and copied per event costs every app a few hundred bytes of copies.
+pub(crate) fn decode(event: u32) -> Option<(usize, Point, Frame)> {
+    let point = Point::new(ev_x(event), ev_y(event));
+    let mut last = Frame::default();
+    let mut held = 0;
+    let sideways = event & DSN_EV_SIDEWAYS != 0;
+    match ev_type(event) {
+        DSN_EV_CONFIRM => last.button = Some(Button::Confirm),
+        DSN_EV_BACK => last.button = Some(Button::Back),
+        // Left and Right arrive as Prev and Next marked sideways; a firmware
+        // that does not mark them sends every key as Up or Down.
+        DSN_EV_PREV if sideways => last.button = Some(Button::Left),
+        DSN_EV_NEXT if sideways => last.button = Some(Button::Right),
+        DSN_EV_PREV => last.button = Some(Button::Up),
+        DSN_EV_NEXT => last.button = Some(Button::Down),
+        // The lift completes a tap where the finger was, after three held
+        // frames for a long press.
+        DSN_EV_TAP | DSN_EV_LONG_PRESS => {
+            if ev_type(event) == DSN_EV_LONG_PRESS {
+                held = 3;
+            }
+            last.tap = Some(point);
+            last.released = true;
+        }
+        DSN_EV_SWIPE_UP => last.swipe = SwipeDir::Up,
+        DSN_EV_SWIPE_DOWN => last.swipe = SwipeDir::Down,
+        DSN_EV_SWIPE_LEFT => last.swipe = SwipeDir::Left,
+        DSN_EV_SWIPE_RIGHT => last.swipe = SwipeDir::Right,
+        _ => return None,
+    }
+    Some((held, point, last))
 }
 
 impl Backend {
@@ -130,6 +133,14 @@ impl InputSource for Backend {
     }
 
     fn has_touch(&self) -> bool {
+        self.device.has_touch
+    }
+
+    fn has_keys(&self) -> bool {
+        self.device.has_buttons
+    }
+
+    fn has_touchscreen(&self) -> bool {
         self.device.has_touch
     }
 

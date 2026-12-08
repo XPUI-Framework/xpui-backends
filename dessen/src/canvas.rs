@@ -1,4 +1,4 @@
-//! Painting and measuring: [`Canvas`] and [`TextMetrics`] over dessen's
+//! Painting and measuring: [`Surface`] and [`TextMetrics`] over dessen's
 //! drawing calls, which the firmware forwards to FreeInkUI's `DrawTarget`.
 
 use dessen::{
@@ -6,7 +6,7 @@ use dessen::{
     DSN_FONT_BODY, DSN_FONT_SMALL, DSN_FONT_TITLE, DSN_LIGHT_GRAY, DSN_SCRIM, DSN_TEXT_BOLD,
     DSN_TEXT_INVERTED, DSN_WHITE,
 };
-use xpui::host::{Canvas, FontId, FontRole, FontStyle, IconRef, Ink, Shape, TextMetrics};
+use xpui::host::{FontId, FontRole, FontStyle, IconRef, Ink, Shape, Surface, TextMetrics};
 use xpui::{Point, Rect, Size};
 
 use crate::Backend;
@@ -135,7 +135,7 @@ pub(crate) fn report<'a>(
     Some(&buf[..at])
 }
 
-impl Canvas for Backend {
+impl Surface for Backend {
     #[cfg(feature = "inspect")]
     fn describe(&self, kind: &str, rect: Rect, label: &str, props: &[(&str, &str)]) {
         let mut buf = [0u8; 512];
@@ -236,7 +236,7 @@ impl Canvas for Backend {
 
     fn draw_icon(&self, origin: Point, icon: IconRef) {
         // Drawn from lines and rectangles: an app carries no icon assets.
-        xpui_chrome::draw_icon(origin, icon);
+        xpui_chrome::draw_icon(self, origin, icon);
     }
 
     fn icon_size(&self, icon: IconRef) -> i32 {

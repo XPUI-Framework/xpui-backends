@@ -6,7 +6,7 @@ are generated from its `abi/freeink.api`; every coordinate is in the safe area,
 and the firmware clips and range-checks every value before it reaches
 FreeInkUI.
 
-## `Canvas`
+## `Surface`
 
 | Method | Dessen call | Notes |
 |---|---|---|
@@ -37,7 +37,7 @@ constant id names the same bytes for the app's whole life.
 
 ## `Chrome`
 
-All eight components are xpui-chrome's painting, drawn through the `Canvas`
+All eight components are xpui-chrome's painting, drawn through the `Surface`
 above and sized by `Metrics::for_panel` for the safe area, except the button
 hints. Those are the host's: `dsn_device` reports the height of its hint band
 (0 where it shows none, as on a touch board), the backend keeps it clear, and

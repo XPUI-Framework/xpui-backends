@@ -10,6 +10,8 @@ It exists only off `riscv32`; on the VM, dessen answers the same calls.
 | | |
 |---|---|
 | [`Op`](#xpui_dessentestingop) | One recorded call, with its arguments in dessen's safe-area coordinates. |
+| [`backend`](#xpui_dessentestingbackend) | A backend for `device` that is not installed, for a test that calls the host directly. |
+| [`installed`](#xpui_dessentestinginstalled) | The backend behind `installed`, for a test that reads what the app was given or calls the host it runs on. |
 | [`lock`](#xpui_dessentestinglock) | Serialises tests that use the doubles or install a host. |
 | [`reset`](#xpui_dessentestingreset) | Starts over: `device` is what the next `Device::read` sees, and the recorded calls and queued events are dropped. |
 | [`events`](#xpui_dessentestingevents) | Queues events for `dsn_wait_event`, in order. |
@@ -25,14 +27,14 @@ It exists only off `riscv32`; on the VM, dessen answers the same calls.
 
 ```rust
 use xpui::Point;
-use xpui::host::{Canvas, FontRole, FontStyle, TextMetrics};
+use xpui::host::{Surface, FontRole, FontStyle, TextMetrics};
 use xpui_dessen::testing::{self, Op};
-use xpui_dessen::{Backend, Device};
+use xpui_dessen::Device;
 
 let _guard = testing::lock();
 let device = Device { width: 480, height: 800, has_touch: true, has_buttons: true, hint_height: 0 };
 testing::reset(device);
-let backend = Backend::new(device);
+let backend = testing::backend(device);
 let font = backend.font(FontRole::Ui);
 backend.draw_text(Point::new(10, 20), "Hi", font, FontStyle::Regular);
 assert_eq!(testing::take_ops(), [Op::Text(10, 20, "Hi".into(), dessen::DSN_FONT_BODY, 0)]);
@@ -94,6 +96,24 @@ pub enum Op
 
 A component's report for tests, as the runner gets it: its kind, its label,
 and a `key=value` line for each property, one a line.
+
+## `xpui_dessen::testing::backend`
+
+A backend for `device` that is not installed, for a test that calls the host
+directly.
+
+```text
+pub fn backend(device: Device) -> Backend
+```
+
+## `xpui_dessen::testing::installed`
+
+The backend behind `installed`, for a test that reads what the app was given or
+calls the host it runs on.
+
+```text
+pub fn installed(installed: Installed) -> &'static Backend
+```
 
 ## `xpui_dessen::testing::lock`
 

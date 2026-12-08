@@ -1,7 +1,8 @@
 //! What the board knows beyond its screen, through the doubles: the shelf,
 //! covers, the clock and battery, and a splash shown while the app builds.
 
-use xpui::{App, ClockFormat, Point, Screen, Size, Text, View};
+use xpui::testing::Node;
+use xpui::{App, ClockFormat, Element, Point, Screen, Size, Text};
 use xpui_dessen::testing::{self, Board, Op};
 use xpui_dessen::{Device, library, status};
 
@@ -57,11 +58,12 @@ fn a_cover_is_cut_to_its_rows_and_drawn_as_the_board_sent_it() {
         cover,
         ..Board::default()
     });
-    let mut image = library::cover("/a.epub", 8, 4096).expect("a cover");
-    View::<()>::measure(&mut image, Size::new(480, 800));
-    assert_eq!(View::<()>::size(&image), Size::new(6, 8));
+    let cover = library::cover("/a.epub", 8, 4096).expect("a cover");
+    let mut image = xpui::testing::lower::<()>(cover);
+    image.measure(Size::new(480, 800));
+    assert_eq!(image.size(), Size::new(6, 8));
     testing::take_ops();
-    View::<()>::render(&image, Point::new(5, 6));
+    image.render(Point::new(5, 6));
     let drawn = testing::take_ops().into_iter().find_map(|op| match op {
         Op::Bitmap(x, y, w, h, bytes, ..) => Some((x, y, w, h, bytes)),
         _ => None,
@@ -98,18 +100,18 @@ fn the_status_line_says_what_the_board_knows() {
     assert_eq!(status::clock(), Some((13, 5)));
     assert_eq!(status::battery(), Some(87));
     assert_eq!(
-        status::status(ClockFormat::TwelveHour)
+        status::status::<()>(ClockFormat::TwelveHour)
             .middle("p. 4")
             .text(),
         "1:05 PM  p. 4  87%"
     );
     assert_eq!(
-        status::status(ClockFormat::TwentyFourHour).text(),
+        status::status::<()>(ClockFormat::TwentyFourHour).text(),
         "13:05  87%",
         "the reader's choice, passed through"
     );
     on(Board::default());
-    assert_eq!(status::status(ClockFormat::TwelveHour).text(), "");
+    assert_eq!(status::status::<()>(ClockFormat::TwelveHour).text(), "");
 }
 
 #[test]
@@ -117,7 +119,7 @@ fn run_paints_a_splash_then_the_screen_it_built() {
     struct Puzzle;
     impl Screen for Puzzle {
         type Message = ();
-        fn body(&self) -> impl View<()> {
+        fn body(&self) -> impl Element<()> {
             Text::new("Puzzle")
         }
         fn update(&mut self, _: ()) {}

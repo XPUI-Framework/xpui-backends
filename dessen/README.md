@@ -27,21 +27,21 @@ An app installs the backend once, then hands its first screen to `run`, which
 owns the loop until the last screen finishes:
 
 ```rust
-use xpui::{App, List, ListRow, NavigationScreen, Screen, View};
+use xpui::{App, Element, List, ListRow, NavigationScreen, Screen};
 
 struct Menu;
 
 impl Screen for Menu {
     type Message = ();
-    fn body(&self) -> impl View<()> {
+    fn body(&self) -> impl Element<()> {
         NavigationScreen::new(List::new().push(ListRow::new("Hello from xpui")))
     }
     fn update(&mut self, _message: ()) {}
 }
 
 // In the app's `extern "C" fn main() -> i32`, which dessen's entry point calls:
-let backend = xpui_dessen::install();
-let exit_code = xpui_dessen::run(backend, App::new(Menu));
+let installed = xpui_dessen::install();
+let exit_code = xpui_dessen::run(installed, App::new(Menu));
 # assert_eq!(exit_code, 0);
 ```
 

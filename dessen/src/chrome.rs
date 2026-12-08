@@ -17,11 +17,11 @@ impl Chrome for Backend {
     }
 
     fn draw_header(&self, title: Option<&str>, subtitle: Option<&str>) {
-        xpui_chrome::draw_header(&self.metrics, title, subtitle)
+        xpui_chrome::draw_header(self, &self.metrics, title, subtitle)
     }
 
     fn draw_sub_header(&self, rect: Rect, label: &str, right: Option<&str>) {
-        xpui_chrome::draw_sub_header(&self.metrics, rect, label, right)
+        xpui_chrome::draw_sub_header(self, &self.metrics, rect, label, right)
     }
 
     fn draw_button_hints(&self, back: &Hint, confirm: &Hint, previous: &Hint, next: &Hint) {
@@ -57,15 +57,15 @@ impl Chrome for Backend {
     }
 
     fn draw_progress_bar(&self, rect: Rect, current: u32, total: u32) {
-        xpui_chrome::draw_progress_bar(&self.metrics, rect, current, total)
+        xpui_chrome::draw_progress_bar(self, &self.metrics, rect, current, total)
     }
 
     fn draw_slider(&self, rect: Rect, value: i32, max: i32, state: ControlState) {
-        xpui_chrome::draw_slider(&self.metrics, rect, value, max, state)
+        xpui_chrome::draw_slider(self, &self.metrics, rect, value, max, state)
     }
 
     fn draw_scroll_indicator(&self, rect: Rect, content: i32, visible: i32, offset: i32) {
-        xpui_chrome::draw_scroll_indicator(&self.metrics, rect, content, visible, offset)
+        xpui_chrome::draw_scroll_indicator(self, &self.metrics, rect, content, visible, offset)
     }
 
     fn draw_list<'a>(
@@ -75,7 +75,7 @@ impl Chrome for Backend {
         selected: i32,
         row: &dyn Fn(usize, RowField) -> Option<&'a str>,
     ) {
-        xpui_chrome::draw_list(&self.metrics, rect, rows, selected, row)
+        xpui_chrome::draw_list(self, &self.metrics, rect, rows, selected, row)
     }
 
     fn draw_option_popup<'a>(
@@ -85,7 +85,7 @@ impl Chrome for Backend {
         count: usize,
         selected: i32,
     ) {
-        xpui_chrome::draw_option_popup(&self.metrics, title, options, count, selected)
+        xpui_chrome::draw_option_popup(self, &self.metrics, title, options, count, selected)
     }
 
     fn option_popup_row_rect<'a>(

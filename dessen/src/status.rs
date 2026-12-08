@@ -24,7 +24,7 @@ pub fn battery() -> Option<u8> {
 
 /// A status line with whichever of the time and the charge the board has,
 /// the time shown as `format`: the reader's choice, which the app keeps.
-pub fn status(format: ClockFormat) -> StatusText {
+pub fn status<M>(format: ClockFormat) -> StatusText<M> {
     let mut status = StatusText::new();
     if let Some((hour, minute)) = clock() {
         status = status.clock(hour, minute, format);
