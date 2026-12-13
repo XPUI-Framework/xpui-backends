@@ -2,7 +2,7 @@
 
 ## Building it
 
-`rust-toolchain.toml` pins the toolchain and the two bare-metal targets, so
+`rust-toolchain.toml` pins the toolchain and the three bare-metal targets, so
 `cargo build` on a fresh clone installs what it needs. The Rust half builds
 and tests with nothing else; the C++ half has two requirements:
 

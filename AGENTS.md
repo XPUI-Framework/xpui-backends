@@ -7,7 +7,7 @@ need. `xpui-embedded-graphics` draws every pixel itself through any
 `DrawTarget`, with `xpui-chrome`'s components and u8g2 faces; `xpui-fui` calls
 FreeInkUI over a C ABI, from a Rust half in `fui/src/` and a C++ half in
 `fui/cpp/`; `xpui-dessen` draws through a dessen app's system calls, with
-`xpui-chrome`'s components, and builds only for `riscv32im`. `xpui-screenshot` is the host-side framebuffer and golden
+`xpui-chrome`'s components, and builds only for the dessen VM: `riscv32imc`, or `riscv32im`. `xpui-screenshot` is the host-side framebuffer and golden
 comparison a backend proves itself with; `xpui-abi-check` compares a C header
 against the Rust that declares it, on types.
 
@@ -51,9 +51,10 @@ change is done, and read the real exit code.
   checkout [`docs/contributing.md`](docs/contributing.md) names; skips with a
   note only when it finds neither. CI always sets the variable, and with `CI`
   set a skip is a failure.
-- **`lint` runs four times**: the host, both bare-metal targets for the two
-  backends, and `xpui-screenshot` without `golden` — the shape the simulator
-  consumes. `tests` runs `xpui-screenshot` without `golden` too.
+- **`lint` covers**: the host; `riscv32imc` and `thumbv6m` for the two
+  firmware backends; `riscv32imc` and `riscv32im` for `xpui-dessen`, each
+  again as an app links it (`--cfg xpui_static_host`); and `xpui-screenshot`
+  without `golden` — the shape the simulator consumes. `tests` runs `xpui-screenshot` without `golden` too.
 
 ## Style that bites here
 

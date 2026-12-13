@@ -22,7 +22,11 @@ fn c_type_of(declaration: &str) -> String {
     }
     match canonical.rsplit_once([' ', '*']) {
         // Keep the separator with the type: `uint8_t* text` is a pointer.
-        Some((head, tail)) if tail.chars().all(|c| c.is_alphanumeric() || c == '_') => {
+        Some((head, tail))
+            if tail
+                .chars()
+                .all(|character| character.is_alphanumeric() || character == '_') =>
+        {
             let cut = head.len()
                 + if canonical.as_bytes()[head.len()] == b'*' {
                     1
@@ -78,7 +82,9 @@ pub fn signatures_from_c(source: &str, file: &Path, boundary: &Boundary<'_>) -> 
         };
 
         let head = &statement[..open];
-        let Some(name_start) = head.rfind(|c: char| !(c.is_alphanumeric() || c == '_')) else {
+        let Some(name_start) =
+            head.rfind(|character: char| !(character.is_alphanumeric() || character == '_'))
+        else {
             continue;
         };
         let name = head[name_start + 1..].trim();

@@ -39,7 +39,8 @@ draws through FreeInkUI; an app reaches it only through dessen's system calls.
 The backend answers `Surface` and `TextMetrics` with those calls, takes
 `Chrome` from `xpui-chrome`, and turns each finished dessen event into the
 frames `InputSource` and `Clock` answer. Apps build for
-`riscv32im-unknown-none-elf`, and one `app.bin` runs on every board, whatever
+`riscv32imc-unknown-none-elf` (the VM still runs `riscv32im`), and one
+`app.bin` runs on every board, whatever
 its chip. [`dessen/docs/coverage.md`](../dessen/docs/coverage.md) lists what
 dessen cannot do yet, clipping first.
 

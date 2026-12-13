@@ -10,6 +10,7 @@ repository, and what each is for:
 | [dessen/docs/reference.md](../dessen/docs/reference.md) | the `xpui-dessen` reference: its index |
 | [dessen/docs/reference/backend.md](../dessen/docs/reference/backend.md) | `Backend`, `Device`, `install` and `run` |
 | [dessen/docs/reference/input.md](../dessen/docs/reference/input.md) | how one dessen event becomes `xpui` frames, and the clock they read |
+| [dessen/docs/reference/system.md](../dessen/docs/reference/system.md) | `heap!`, `stack!` and `system`: what an app takes from dessen, and no `dessen` of its own |
 | [dessen/docs/reference/testing.md](../dessen/docs/reference/testing.md) | the host doubles: dessen's calls off the VM, recorded |
 | [dessen/docs/coverage.md](../dessen/docs/coverage.md) | which dessen call answers each host trait, and what dessen cannot do yet |
 | [embedded_graphics/docs/reference.md](../embedded_graphics/docs/reference.md) | the `xpui-embedded-graphics` reference: its index |

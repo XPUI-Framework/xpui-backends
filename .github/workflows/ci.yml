@@ -65,6 +65,7 @@ jobs:
           rustup show active-toolchain
           rustup target add riscv32imc-unknown-none-elf
           rustup target add thumbv6m-none-eabi
+          rustup target add riscv32im-unknown-none-elf
 
       - name: Cache cargo
         uses: actions/cache@v4
