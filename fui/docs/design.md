@@ -136,22 +136,22 @@ implement the same ABI itself instead — that is a supported path, not a fork.
 tell you whether a button was pressed; whatever drives the panel already knows.
 
 ```rust
-# use xpui::Button;
+# use xpui::Key;
 # use xpui_fui::Platform;
 # struct MyPlatform;
 # struct Buttons;
 # impl Buttons {
-#     fn pressed(&self, _button: Button) -> bool { false }
-#     fn held(&self, _button: Button) -> bool { false }
-#     fn released(&self, _button: Button) -> bool { false }
+#     fn pressed(&self, _button: Key) -> bool { false }
+#     fn held(&self, _button: Key) -> bool { false }
+#     fn released(&self, _button: Key) -> bool { false }
 # }
 # fn my_input() -> Buttons { Buttons }
 # fn my_clock() -> u32 { 0 }
 impl Platform for MyPlatform {
     fn millis(&self) -> u32 { my_clock() }
-    fn was_pressed(&self, button: Button) -> bool { my_input().pressed(button) }
-    fn is_pressed(&self, button: Button) -> bool { my_input().held(button) }
-    fn was_released(&self, button: Button) -> bool { my_input().released(button) }
+    fn was_pressed(&self, button: Key) -> bool { my_input().pressed(button) }
+    fn is_pressed(&self, button: Key) -> bool { my_input().held(button) }
+    fn was_released(&self, button: Key) -> bool { my_input().released(button) }
     // Does this device carry Left and Right? Read it off the board rather
     // than inferring it from the shape of the device —
     // `xpui_boards_xteink::X3` does and `xpui_boards_xteink::X4_PRO` does

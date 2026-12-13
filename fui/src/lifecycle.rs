@@ -95,7 +95,7 @@ pub unsafe extern "C" fn xpui_screen_on_enter(handle: *mut c_void) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xpui_screen_loop(handle: *mut c_void) {
     // Safety: the caller's, as documented above.
-    unsafe { with(handle, |driver| driver.loop_()) }
+    unsafe { with(handle, |driver| driver.run_loop()) }
 }
 
 /// The screen is being taken off the stack.
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn xpui_screen_destroy(handle: *mut c_void) {
 ///
 /// ```rust
 /// use xpui::screen::Screen;
-/// use xpui::{Element, NavigationScreen, Text};
+/// use xpui::{NavigationScreen, Text, View};
 /// use xpui_fui::register_screen;
 ///
 /// struct MainMenu;
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn xpui_screen_destroy(handle: *mut c_void) {
 ///
 /// impl Screen for MainMenu {
 ///     type Message = ();
-///     fn body(&self) -> impl Element<()> {
+///     fn body(&self) -> impl View<()> {
 ///         NavigationScreen::new(Text::new("Main menu")).title("Menu")
 ///     }
 ///     fn update(&mut self, _message: ()) {}

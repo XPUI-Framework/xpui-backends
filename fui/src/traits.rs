@@ -1,7 +1,7 @@
 //! Metrics, input and the clock: what the backend forwards rather than draws.
 
 use xpui::host::{Clock, FontId, FontRole, FontStyle, InputSource, TextMetrics};
-use xpui::{Button, Point, SwipeDir};
+use xpui::{Key, Point, SwipeDir};
 
 use crate::backend::Backend;
 use crate::marshal::as_c;
@@ -36,15 +36,15 @@ impl<P: Platform> TextMetrics for Backend<P> {
 }
 
 impl<P: Platform> InputSource for Backend<P> {
-    fn was_pressed(&self, button: Button) -> bool {
+    fn was_pressed(&self, button: Key) -> bool {
         self.platform.was_pressed(button)
     }
 
-    fn is_pressed(&self, button: Button) -> bool {
+    fn is_pressed(&self, button: Key) -> bool {
         self.platform.is_pressed(button)
     }
 
-    fn was_released(&self, button: Button) -> bool {
+    fn was_released(&self, button: Key) -> bool {
         self.platform.was_released(button)
     }
 

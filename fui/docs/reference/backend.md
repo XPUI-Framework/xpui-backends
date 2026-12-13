@@ -124,7 +124,7 @@ a `static`. Implemented here by [`NoInput`](#xpui_fuinoinput).
 ```rust
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use xpui::Button;
+use xpui::Key;
 use xpui_fui::{Backend, Platform};
 
 struct Firmware {
@@ -137,13 +137,13 @@ impl Platform for Firmware {
     fn millis(&self) -> u32 {
         self.millis.load(Ordering::Relaxed)
     }
-    fn was_pressed(&self, button: Button) -> bool {
-        matches!(button, Button::Confirm) && self.confirm_edge.load(Ordering::Relaxed)
+    fn was_pressed(&self, button: Key) -> bool {
+        matches!(button, Key::Confirm) && self.confirm_edge.load(Ordering::Relaxed)
     }
-    fn is_pressed(&self, button: Button) -> bool {
-        matches!(button, Button::Confirm) && self.confirm_down.load(Ordering::Relaxed)
+    fn is_pressed(&self, button: Key) -> bool {
+        matches!(button, Key::Confirm) && self.confirm_down.load(Ordering::Relaxed)
     }
-    fn was_released(&self, _button: Button) -> bool {
+    fn was_released(&self, _button: Key) -> bool {
         false
     }
     fn has_left_right_keys(&self) -> bool {
@@ -174,7 +174,7 @@ fn millis(&self) -> u32
 Whether `button` went down this frame.
 
 ```text
-fn was_pressed(&self, button: Button) -> bool
+fn was_pressed(&self, button: Key) -> bool
 ```
 
 #### `xpui_fui::Platform::is_pressed`
@@ -182,7 +182,7 @@ fn was_pressed(&self, button: Button) -> bool
 Whether `button` is down, this frame included.
 
 ```text
-fn is_pressed(&self, button: Button) -> bool
+fn is_pressed(&self, button: Key) -> bool
 ```
 
 #### `xpui_fui::Platform::was_released`
@@ -190,7 +190,7 @@ fn is_pressed(&self, button: Button) -> bool
 Whether `button` came up this frame.
 
 ```text
-fn was_released(&self, button: Button) -> bool
+fn was_released(&self, button: Key) -> bool
 ```
 
 #### `xpui_fui::Platform::has_left_right_keys`
@@ -327,7 +327,7 @@ one declaration on the C++ side.
 
 ```rust
 use xpui::screen::Screen;
-use xpui::{Element, NavigationScreen, Text};
+use xpui::{NavigationScreen, Text, View};
 use xpui_fui::register_screen;
 
 struct MainMenu;
@@ -341,7 +341,7 @@ impl MainMenu {
 impl Screen for MainMenu {
     type Message = ();
 
-    fn body(&self) -> impl Element<()> {
+    fn body(&self) -> impl View<()> {
         NavigationScreen::new(Text::new("Main menu")).title("Menu")
     }
 

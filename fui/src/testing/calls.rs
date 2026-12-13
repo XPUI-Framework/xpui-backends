@@ -163,7 +163,7 @@ pub enum Call {
         cells: Vec<[Option<String>; 3]>,
     },
     /// An option dialog.
-    Popup {
+    OptionPopup {
         /// The dialog's title.
         title: String,
         /// The highlighted option.

@@ -225,7 +225,7 @@ int32_t headerSidePadding() { return contentSidePadding() + theme().listSidePadd
 // and neither reads anything back. The panel's size depends only on whether
 // there is a title and on how many options there are — never on their text —
 // which is exactly what xpui_fui_option_popup_row_rect is handed.
-struct PopupLayout {
+struct OptionPopupLayout {
   fui::Rect panel{};  // screen coordinates
   fui::OptionDialogProps props{};
   int32_t shown = 0;
@@ -235,8 +235,8 @@ struct PopupLayout {
 // it to exist — optionDialogHeight reserves a row per optionCount and never
 // reads a label — so the hit-tester passes an empty one and the painter fills
 // its own in afterwards.
-bool popupLayout(const fui::DisplayTarget& target, const uint8_t* title, const int32_t count,
-                 const fui::DialogOption* options, PopupLayout& out) {
+bool optionPopupLayout(const fui::DisplayTarget& target, const uint8_t* title, const int32_t count,
+                       const fui::DialogOption* options, OptionPopupLayout& out) {
   if (count <= 0 || !options) return false;
   const fui::ThemeTokens& tokens = theme();
 
@@ -271,7 +271,7 @@ bool popupLayout(const fui::DisplayTarget& target, const uint8_t* title, const i
 
 // optionDialog's own vertical-option geometry, echoed for the hit-tester off
 // the same panel rect and the same props the painter is handed.
-bool popupRowRect(const PopupLayout& layout, const int32_t index, fui::Rect& out) {
+bool optionPopupRowRect(const OptionPopupLayout& layout, const int32_t index, fui::Rect& out) {
   if (index < 0 || index >= layout.shown) return false;
   const fui::Rect content = layout.panel.inset(layout.props.padding);
   const int16_t step = static_cast<int16_t>(layout.props.buttonHeight + layout.props.gap);
@@ -506,6 +506,9 @@ int32_t xpui_fui_metric(const uint8_t metric) {
     ListRowGap = 14,
     SubHeaderHeight = 15,
     SpacingSmall = 16,
+    Stroke = 17,
+    Selection = 18,
+    SelectionOffset = 19,
   };
 
   const fui::ThemeTokens& tokens = theme();
@@ -556,6 +559,15 @@ int32_t xpui_fui_metric(const uint8_t metric) {
       return probe.lineHeight(tokens.bodyText.font);
     case Metric::SpacingSmall:
       return tokens.spaceSm;
+    case Metric::Stroke:
+      // Lines that set no width of their own, a bar glyph's among them:
+      // hairlines, as FreeInkUI draws its own icons.
+      return 1;
+    case Metric::Selection:
+    case Metric::SelectionOffset:
+      // xpui's default, the highlight: light grey behind the focused
+      // control, drawn here in the 50% dither, in rows.
+      return 0;
   }
   return 0;
 }
@@ -625,6 +637,10 @@ static const char* modeWord(const int32_t word, const char* usual) {
       return "Done";
     case 3:
       return "Cancel";
+    case 4:
+      return "Left";
+    case 5:
+      return "Right";
     default:
       return usual;
   }
@@ -846,8 +862,8 @@ void xpui_fui_draw_option_popup(const uint8_t* title, const int32_t count, const
   // on how many options there are; the entries are filled in below and painted
   // from the same array.
   fui::DialogOption entries[MAX_DIALOG_OPTIONS];
-  PopupLayout layout;
-  if (!popupLayout(canvas.target(), title, count, entries, layout)) return;
+  OptionPopupLayout layout;
+  if (!optionPopupLayout(canvas.target(), title, count, entries, layout)) return;
 
   // Only field 0 is meaningful for a dialog's options. The labels stay in
   // xpui's buffers for the call, so the entries borrow them.
@@ -877,11 +893,11 @@ uint8_t xpui_fui_option_popup_row_rect(const uint8_t* title, const int32_t count
   // buffer: this is asked before the dialog has ever been drawn.
   const fui::DisplayTarget probe(nullptr, 0, 0, 0);  // layout needs font metrics only
   const fui::DialogOption unlabelled[MAX_DIALOG_OPTIONS]{};
-  PopupLayout layout;
-  if (!popupLayout(probe, title, count, unlabelled, layout)) return 0;
+  OptionPopupLayout layout;
+  if (!optionPopupLayout(probe, title, count, unlabelled, layout)) return 0;
 
   fui::Rect row;
-  if (!popupRowRect(layout, index, row)) return 0;
+  if (!optionPopupRowRect(layout, index, row)) return 0;
   out_xywh[0] = row.x;
   out_xywh[1] = row.y;
   out_xywh[2] = row.width;

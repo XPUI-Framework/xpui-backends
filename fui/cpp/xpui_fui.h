@@ -108,11 +108,11 @@ int32_t xpui_fui_line_height(int32_t font_id);
 // 2 VerticalSpacing, 3 ButtonHintsHeight, 4 ContentSidePadding, 5 ContentTop,
 // 6 ContentBottom, 7 ListRowHeight, 8 ListRowHeightWithSubtitle,
 // 9 ProgressBarHeight, 10 MinTouchSize, 11 SliderKnobWidth, 12 SliderKnobHeight,
-// 13 SliderSideInset, 14 ListRowGap, 15 SubHeaderHeight, 16 SpacingSmall. The
-// numbering is NOT declaration order; read it from this list.
-//
-// The three slider values must be the numbers the slider is PAINTED with: the
-// caller converts a touch into a value with them.
+// 13 SliderSideInset, 14 ListRowGap, 15 SubHeaderHeight, 16 SpacingSmall,
+// 17 Stroke (0 is read as 1), 18 Selection, 19 SelectionOffset (0 and 0
+// are the highlight, else SelectionStyle::metric's). The numbering is NOT
+// declaration order. The three slider values must be the numbers the slider
+// is PAINTED with: the caller converts a touch into a value with them.
 int32_t xpui_fui_metric(uint8_t metric);
 
 // The title band. Either pointer may be null, meaning "nothing for that part".
@@ -129,10 +129,12 @@ void xpui_fui_draw_sub_header(int32_t x, int32_t y, int32_t w, int32_t h, const 
 // reorders them for the user's button layout.
 //
 // A NULL pointer means "a word of your own", and the `*_word` beside it says
-// which: 0 this slot's usual label, 1 Edit, 2 Done, 3 Cancel. An EMPTY STRING
-// means the screen asked for that slot to be blank; the two are different. The
-// three extra words are yours to translate, as the four usual labels are: a
-// value control on a device with no Left/Right pair changes what the keys do.
+// which: 0 this slot's usual label, 1 Edit, 2 Done, 3 Cancel, 4 Left, 5 Right,
+// and the usual label for any number not listed here. An EMPTY STRING means the
+// screen asked for that slot to be blank; the two are different. The extra
+// words are yours to translate, as the four usual labels are: a value control
+// on a device with no Left/Right pair changes what the keys do, and Left and
+// Right sit over Previous and Next while the focus walks a row.
 void xpui_fui_draw_button_hints(const uint8_t* back, int32_t back_word, const uint8_t* confirm, int32_t confirm_word,
                                 const uint8_t* previous, int32_t previous_word, const uint8_t* next, int32_t next_word);
 

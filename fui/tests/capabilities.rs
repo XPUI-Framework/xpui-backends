@@ -7,7 +7,7 @@
 //! with it, which is why both directions are pinned rather than one.
 
 use xpui::host::InputSource;
-use xpui::{Button, Point, SwipeDir};
+use xpui::{Key, Point, SwipeDir};
 use xpui_fui::{Backend, Platform};
 
 /// A firmware that answers whatever it was built with, and nothing else.
@@ -19,13 +19,13 @@ impl Platform for Device {
     fn millis(&self) -> u32 {
         0
     }
-    fn was_pressed(&self, _button: Button) -> bool {
+    fn was_pressed(&self, _button: Key) -> bool {
         false
     }
-    fn is_pressed(&self, _button: Button) -> bool {
+    fn is_pressed(&self, _button: Key) -> bool {
         false
     }
-    fn was_released(&self, _button: Button) -> bool {
+    fn was_released(&self, _button: Key) -> bool {
         false
     }
     fn has_left_right_keys(&self) -> bool {
@@ -72,13 +72,13 @@ fn a_touchscreen_is_what_the_firmware_says() {
         fn millis(&self) -> u32 {
             0
         }
-        fn was_pressed(&self, _button: Button) -> bool {
+        fn was_pressed(&self, _button: Key) -> bool {
             false
         }
-        fn is_pressed(&self, _button: Button) -> bool {
+        fn is_pressed(&self, _button: Key) -> bool {
             false
         }
-        fn was_released(&self, _button: Button) -> bool {
+        fn was_released(&self, _button: Key) -> bool {
             false
         }
         fn has_left_right_keys(&self) -> bool {

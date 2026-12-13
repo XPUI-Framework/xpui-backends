@@ -14,7 +14,8 @@ fn ink_tag(ink: Ink) -> u8 {
 }
 
 /// Whether the shim's rounded fill draws this as the default canvas does:
-/// ink or paper (FreeInkUI has no honest 50% paint for a curve), a radius
+/// ink or paper (FreeInkUI has no honest 50% paint for a curve, and light
+/// grey falls back to the 50% one in rows), a radius
 /// that fits its byte, and a rect well inside its 16-bit coordinates.
 /// Everything else, and every stroke, wide line and triangle, the default
 /// draws in rows of `fill_rect`, which the shim clips exactly: FreeInkUI's
@@ -23,7 +24,7 @@ fn ink_tag(ink: Ink) -> u8 {
 fn native(area: Rect, radius: i32, ink: Ink) -> bool {
     const FAR: i32 = 16_000;
     let inside = |v: i32| (-FAR..=FAR).contains(&v);
-    ink != Ink::Grey
+    !matches!(ink, Ink::Grey | Ink::LightGrey)
         && radius <= 255
         && inside(area.x())
         && inside(area.y())
