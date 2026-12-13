@@ -70,7 +70,7 @@ they are the same component with the same tokens.
 ## Why the shim asks FreeInkUI for its own numbers
 
 The framework does arithmetic with the metrics it is given. A `Slider` declares
-a `Trigger::Value` and the runtime turns a touch into a value in `value_at`,
+a `Trigger::value` and the runtime turns a touch into a value in `value_at`,
 using `SliderSideInset` and `SliderKnobWidth`. A number that drifts from the one
 FreeInkUI paints with puts the knob where the finger is not — a failure that
 looks like nothing at all until somebody drags it.
@@ -136,22 +136,22 @@ implement the same ABI itself instead — that is a supported path, not a fork.
 tell you whether a button was pressed; whatever drives the panel already knows.
 
 ```rust
-# use xpui::Button;
+# use xpui::Key;
 # use xpui_fui::Platform;
 # struct MyPlatform;
 # struct Buttons;
 # impl Buttons {
-#     fn pressed(&self, _button: Button) -> bool { false }
-#     fn held(&self, _button: Button) -> bool { false }
-#     fn released(&self, _button: Button) -> bool { false }
+#     fn pressed(&self, _button: Key) -> bool { false }
+#     fn held(&self, _button: Key) -> bool { false }
+#     fn released(&self, _button: Key) -> bool { false }
 # }
 # fn my_input() -> Buttons { Buttons }
 # fn my_clock() -> u32 { 0 }
 impl Platform for MyPlatform {
     fn millis(&self) -> u32 { my_clock() }
-    fn was_pressed(&self, button: Button) -> bool { my_input().pressed(button) }
-    fn is_pressed(&self, button: Button) -> bool { my_input().held(button) }
-    fn was_released(&self, button: Button) -> bool { my_input().released(button) }
+    fn was_pressed(&self, button: Key) -> bool { my_input().pressed(button) }
+    fn is_pressed(&self, button: Key) -> bool { my_input().held(button) }
+    fn was_released(&self, button: Key) -> bool { my_input().released(button) }
     // Does this device carry Left and Right? Read it off the board rather
     // than inferring it from the shape of the device —
     // `xpui_boards_xteink::X3` does and `xpui_boards_xteink::X4_PRO` does
@@ -162,7 +162,8 @@ impl Platform for MyPlatform {
 
 Those five are the whole obligation: touch and the gestures default to "nothing
 happened", so a button-only device implements no more than this. `NoInput`
-implements exactly those five and nothing else, for a panel that only displays.
+implements those five and `has_keys` (it has none), for a panel that only
+displays.
 
 `has_left_right_keys` is the only one of the five that asks about the device
 rather than about this frame, and the only method below `was_released` without a

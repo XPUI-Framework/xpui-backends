@@ -13,8 +13,9 @@
 //! `README.md` for a whole app.
 //!
 //! Built with `--cfg xpui_static_host`, as every dessen app is, the backend is
-//! linked rather than installed: it lives in a `static`, and `xpui` reaches
-//! each method by name, so an app carries only the drawing it uses.
+//! linked rather than installed: it lives in a `static` that is always there,
+//! empty until [`install`] fills it, and `xpui` reaches each method by name, so
+//! an app carries only the drawing it uses and no host call checks for it.
 
 #![cfg_attr(target_os = "none", no_std)]
 #![deny(missing_docs)]
@@ -85,13 +86,20 @@ impl Device {
 }
 
 /// An `xpui` host over dessen's calls.
+///
+/// What it knows of the device sits in cells, so the linked backend can be a
+/// `static` built before the device is read and filled in by [`install`].
 pub struct Backend {
-    device: Device,
-    metrics: Metrics,
-    labels: Labels,
+    device: Cell<Device>,
+    metrics: Cell<Metrics>,
     frame: Cell<Frame>,
     clock: Cell<u32>,
     sideways: Cell<bool>,
+    /// Where a report is put together for `dsn_describe`: here rather than
+    /// on the stack, deep in a render, so a test build needs no more stack
+    /// than the shipped one.
+    #[cfg(feature = "inspect")]
+    report: core::cell::RefCell<[u8; canvas::REPORT_MAX]>,
 }
 
 // Safety: a dessen app is one thread with no interrupts, and `xpui` reads the
@@ -102,7 +110,7 @@ unsafe impl Sync for Backend {}
 
 impl Backend {
     /// A backend for `device`, with chrome sized to its panel.
-    pub fn new(device: Device) -> Backend {
+    pub(crate) fn new(device: Device) -> Backend {
         // The host draws the hints, in its own look; the backend only keeps
         // its band clear. Where it shows none, the content gains the space.
         let mut metrics = Metrics::for_panel(device.width, device.height).without_button_hints();
@@ -110,19 +118,42 @@ impl Backend {
         // The screen standards' bar: one line of body text, 8 px above and below.
         metrics.header_height = calls::dsn_line_height(DSN_FONT_BODY) + 16;
         Backend {
-            device,
-            metrics,
-            labels: Labels::for_panel(device.width, device.height),
+            device: Cell::new(device),
+            metrics: Cell::new(metrics),
             frame: Cell::new(Frame::default()),
             clock: Cell::new(0),
             sideways: Cell::new(false),
+            #[cfg(feature = "inspect")]
+            report: core::cell::RefCell::new([0; canvas::REPORT_MAX]),
         }
     }
 
     /// The device this backend was built for.
+    #[doc(hidden)]
     pub fn device(&self) -> Device {
-        self.device
+        self.device.get()
     }
+
+    /// The chrome's sizes for this device.
+    pub(crate) fn metrics(&self) -> Metrics {
+        self.metrics.get()
+    }
+
+    /// The hint words for this device's panel.
+    pub(crate) fn labels(&self) -> Labels {
+        let device = self.device.get();
+        Labels::for_panel(device.width, device.height)
+    }
+}
+
+/// The installed backend, as [`install`] hands it to [`run`].
+///
+/// A token: it draws nothing and answers nothing, so an app reaches the panel
+/// only through its views. A test reaches the backend behind it with
+/// [`testing::installed`].
+#[derive(Clone, Copy)]
+pub struct Installed {
+    backend: &'static Backend,
 }
 
 /// Builds a backend for the running device and installs it as `xpui`'s host.
@@ -130,49 +161,26 @@ impl Backend {
 /// Call it once, before the first screen is built; [`main!`] does. The
 /// backend lives for the rest of the app: in a `static` when it is linked
 /// (`--cfg xpui_static_host`), leaked onto the heap when it is installed.
-pub fn install() -> &'static Backend {
+pub fn install() -> Installed {
     #[cfg(xpui_static_host)]
     {
-        // A second call keeps the first backend: the device does not change.
-        let _ = linked::BACKEND.0.set(Backend::new(Device::read()));
-        linked::backend()
+        // A second call reads the same device again.
+        linked::BACKEND.install(Backend::new(Device::read()));
+        Installed {
+            backend: linked::backend(),
+        }
     }
     #[cfg(not(xpui_static_host))]
     {
         let backend: &'static Backend = Box::leak(Box::new(Backend::new(Device::read())));
         // Safety: once, at startup, before any frame; a dessen app has one thread.
         unsafe { xpui::host::install(backend) };
-        backend
+        Installed { backend }
     }
 }
 
-/// The linked backend: one `static`, set by [`install`] before the first frame.
-#[cfg(xpui_static_host)]
-mod linked {
-    use core::cell::OnceCell;
-
-    use super::Backend;
-
-    /// Where [`install`](super::install) puts the app's one backend.
-    pub(crate) struct Slot(pub(crate) OnceCell<Backend>);
-
-    // Safety: a dessen app is one thread with no interrupts, and the slot is
-    // written once, by `install`, before anything reads it.
-    unsafe impl Sync for Slot {}
-
-    pub(crate) static BACKEND: Slot = Slot(OnceCell::new());
-
-    /// The backend, for every host call `xpui` makes.
-    #[inline(always)]
-    pub(crate) fn backend() -> &'static Backend {
-        match BACKEND.0.get() {
-            Some(backend) => backend,
-            None => panic!("xpui_dessen::install was never called"),
-        }
-    }
-
-    xpui::link_host!(backend());
-}
+#[cfg(any(xpui_static_host, test))]
+mod linked;
 
 /// Writes the app's entry point: installs the backend, builds the app with
 /// `$app`, a `fn() -> xpui::App`, and runs it until it finishes.
@@ -190,25 +198,75 @@ mod linked {
 macro_rules! main {
     ($app:path) => {
         fn __xpui_dessen_main() -> i32 {
-            let backend = $crate::install();
-            $crate::run(backend, $app())
+            let installed = $crate::install();
+            $crate::run(installed, __xpui_dessen_app($app))
+        }
+        // The app built in a frame of its own: what building the first screen
+        // takes is off the stack before the app runs, not held in `main`'s
+        // frame under every frame the app ever walks.
+        #[inline(never)]
+        fn __xpui_dessen_app<Built>(app: fn() -> Built) -> Built {
+            app()
         }
         $crate::__dessen::main!(__xpui_dessen_main);
     };
 }
 
+/// Sets aside the app's heap, `$size` bytes, for everything `alloc` takes.
+///
+/// ```text
+/// xpui_dessen::heap!(2048);
+/// ```
+///
+/// dessen's own `heap!`: an app reaches dessen only through this crate.
+#[macro_export]
+macro_rules! heap {
+    ($size:expr) => {
+        $crate::__dessen::heap!($size);
+    };
+}
+
+/// Sets the app's stack, `$bytes` bytes, in the image header the firmware
+/// reads.
+///
+/// ```text
+/// xpui_dessen::stack!(2560);
+/// ```
+///
+/// dessen's own `stack!`: an app reaches dessen only through this crate.
+#[macro_export]
+macro_rules! stack {
+    ($bytes:expr) => {
+        $crate::__dessen::stack!($bytes);
+    };
+}
+
+/// What this crate's macros expand to of dessen's, and nothing else: an app
+/// takes the device through [`system`], never dessen itself.
 #[doc(hidden)]
-pub use dessen as __dessen;
+pub mod __dessen {
+    pub use dessen::heap;
+    #[cfg(target_arch = "riscv32")]
+    pub use dessen::{main, stack};
+}
+
+pub mod system;
 
 /// Runs `app` until its last screen finishes, then returns 0 for the app to
 /// exit with.
 ///
 /// Paints the first frame, then for each dessen event feeds its frames and
-/// refreshes the panel when anything repainted. Back on the root screen
-/// finishes it, which is how a dessen app is expected to quit. An event of 0
+/// refreshes the panel when anything repainted. An event, and a frame that
+/// reached the panel, are followed by a quiet frame, and so on while they
+/// repaint: a screen can show "Connecting" from `update` and make the call
+/// that blocks from `tick`, which dessen would otherwise not run until the
+/// next event, and a screen following a download from `tick` can let an
+/// event's own frame act on it first. Back on the root screen finishes it,
+/// which is how a dessen app is expected to quit. An event of 0
 /// also ends the loop: dessen never sends one, the host doubles do when their
 /// script runs out.
-pub fn run(backend: &Backend, mut app: App) -> i32 {
+pub fn run(installed: Installed, mut app: App) -> i32 {
+    let backend = installed.backend;
     // Once, or twice for a splash: it reaches the panel before what it
     // stands for is built.
     loop {
@@ -218,29 +276,50 @@ pub fn run(backend: &Backend, mut app: App) -> i32 {
             break;
         }
     }
+    settle(&mut app);
     while app.is_running() {
         let event = dsn_wait_event();
         if event == 0 {
             break;
         }
-        let (frames, len) = input::frames(event);
-        for (index, frame) in frames[..len].iter().enumerate() {
-            backend.set_frame(
-                *frame,
-                if index == 0 {
-                    EVENT_GAP_MS
-                } else {
-                    HOLD_STEP_MS
-                },
-            );
+        if let Some((held, point, last)) = input::decode(event) {
+            // The clock jumps before an event's first frame, and moves a
+            // hold's step before each one after it.
+            let mut step = EVENT_GAP_MS;
+            for _ in 0..held {
+                let frame = Frame {
+                    held: Some(point),
+                    ..Frame::default()
+                };
+                backend.set_frame(frame, step);
+                app.tick();
+                step = HOLD_STEP_MS;
+            }
+            backend.set_frame(last, step);
             app.tick();
         }
         backend.set_frame(Frame::default(), 0);
         if app.render_if_dirty() {
             dsn_refresh();
         }
+        // After an event that repainted nothing too, or a screen that let
+        // the event's frame act first would wait for the next event.
+        settle(&mut app);
     }
     0
+}
+
+/// Quiet frames after an event or one that reached the panel, until one
+/// repaints nothing. `dsn_refresh` hands the frame to the firmware before the app runs
+/// on, so what a frame shows is on the panel before the next one blocks.
+fn settle(app: &mut App) {
+    while app.is_running() {
+        app.tick();
+        if !app.render_if_dirty() {
+            break;
+        }
+        dsn_refresh();
+    }
 }
 
 #[cfg(doctest)]
@@ -259,4 +338,6 @@ mod guides {
     pub mod reference_board {}
     #[doc = include_str!("../docs/reference/testing.md")]
     pub mod reference_testing {}
+    #[doc = include_str!("../docs/reference/system.md")]
+    pub mod reference_system {}
 }

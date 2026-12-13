@@ -4,7 +4,7 @@
 //! rectangle. This file is the one place that checks the pixels, because a
 //! backend is precisely the thing that turns one into the other.
 
-use xpui::host::{Canvas, FontRole, FontStyle, Ink, Shape, TextMetrics};
+use xpui::host::{FontRole, FontStyle, Ink, Shape, Surface, TextMetrics};
 use xpui::{Point, Rect, Size};
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer as TestDisplay;
@@ -169,6 +169,34 @@ fn a_grey_shape_is_the_dither_inside_its_outline() {
         assert_eq!(d.get(31, 31), d.get(30, 30), "a checkerboard");
         assert!(d.get(10, 10), "outside the circle stays as it was");
     });
+}
+
+/// Light grey is CrossPoint's `LightGray`: ink on the even columns of the
+/// even rows, a quarter of the points, so black words stay legible on it.
+#[test]
+fn a_light_grey_shape_inks_a_quarter_of_its_points() {
+    let backend = backend();
+    backend.fill_rect(Rect::new(0, 0, WIDTH, HEIGHT), true);
+    backend.fill_shape(Rect::new(10, 10, 40, 40), Shape::Rect, Ink::LightGrey);
+    read(&backend, |d| {
+        assert_eq!(d.ink_in(10, 10, 40, 40), 400, "a quarter of 1,600");
+        assert!(d.get(10, 10) && d.get(12, 10), "even columns of even rows");
+        assert!(!d.get(11, 10) && !d.get(10, 11) && !d.get(11, 11));
+        assert!(d.get(9, 9), "outside it stays as it was");
+    });
+}
+
+/// One pixel thin, light grey is grey, or on an odd row or column it would
+/// draw nothing.
+#[test]
+fn a_light_grey_hairline_shows_on_odd_and_even_rows() {
+    for at in [20, 21] {
+        let backend = backend();
+        backend.fill_shape(Rect::new(10, at, 100, 1), Shape::Rect, Ink::LightGrey);
+        read(&backend, |d| {
+            assert_eq!(d.ink_in(10, at, 100, 1), 50, "row {at}")
+        });
+    }
 }
 
 #[test]

@@ -26,10 +26,15 @@ The backend, stateless because everything it needs lives on the C++ side, bound 
 pub struct Backend<P: Platform + 'static>
 ```
 
-It implements all five host traits: `Canvas`, `TextMetrics` and `Chrome` by
+It implements all five host traits: `Surface`, `TextMetrics` and `Chrome` by
 calling the [C ABI](raw.md), `InputSource` and `Clock` by forwarding to `P`.
 Because it holds only a `&'static P`, it can be a `static` itself, built in
 `const` context.
+
+**The backend is the firmware's.** The firmware that attaches the
+framebuffer and installs the backend holds the panel either way. A screen,
+created through the C ABI, never holds the backend: it draws through its
+views, and art goes on a `Canvas`, with the `Pen` it is handed.
 
 **Example — wiring it up**
 
@@ -119,7 +124,7 @@ a `static`. Implemented here by [`NoInput`](#xpui_fuinoinput).
 ```rust
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use xpui::Button;
+use xpui::Key;
 use xpui_fui::{Backend, Platform};
 
 struct Firmware {
@@ -132,13 +137,13 @@ impl Platform for Firmware {
     fn millis(&self) -> u32 {
         self.millis.load(Ordering::Relaxed)
     }
-    fn was_pressed(&self, button: Button) -> bool {
-        matches!(button, Button::Confirm) && self.confirm_edge.load(Ordering::Relaxed)
+    fn was_pressed(&self, button: Key) -> bool {
+        matches!(button, Key::Confirm) && self.confirm_edge.load(Ordering::Relaxed)
     }
-    fn is_pressed(&self, button: Button) -> bool {
-        matches!(button, Button::Confirm) && self.confirm_down.load(Ordering::Relaxed)
+    fn is_pressed(&self, button: Key) -> bool {
+        matches!(button, Key::Confirm) && self.confirm_down.load(Ordering::Relaxed)
     }
-    fn was_released(&self, _button: Button) -> bool {
+    fn was_released(&self, _button: Key) -> bool {
         false
     }
     fn has_left_right_keys(&self) -> bool {
@@ -169,7 +174,7 @@ fn millis(&self) -> u32
 Whether `button` went down this frame.
 
 ```text
-fn was_pressed(&self, button: Button) -> bool
+fn was_pressed(&self, button: Key) -> bool
 ```
 
 #### `xpui_fui::Platform::is_pressed`
@@ -177,7 +182,7 @@ fn was_pressed(&self, button: Button) -> bool
 Whether `button` is down, this frame included.
 
 ```text
-fn is_pressed(&self, button: Button) -> bool
+fn is_pressed(&self, button: Key) -> bool
 ```
 
 #### `xpui_fui::Platform::was_released`
@@ -185,7 +190,7 @@ fn is_pressed(&self, button: Button) -> bool
 Whether `button` came up this frame.
 
 ```text
-fn was_released(&self, button: Button) -> bool
+fn was_released(&self, button: Key) -> bool
 ```
 
 #### `xpui_fui::Platform::has_left_right_keys`
@@ -204,6 +209,28 @@ answer it for every board they describe, as `Board::has_left_right_keys`.
 
 Each answers "nothing happened" unless overridden, which is right for a device
 without a touchscreen.
+
+#### `xpui_fui::Platform::has_keys`
+
+Whether the device has keys at all; see `InputSource::has_keys`.
+
+```text
+fn has_keys(&self) -> bool
+```
+
+`true` unless overridden: every device a FreeInkUI firmware drives has keys.
+A touch-only one answers `false`, and a screen then starts with no focus ring.
+
+#### `xpui_fui::Platform::has_touchscreen`
+
+Whether the device has a touchscreen at all; see [`InputSource::has_touchscreen`](xpui::host::InputSource::has_touchscreen).
+
+```text
+fn has_touchscreen(&self) -> bool
+```
+
+`false` unless overridden, as every touch method here answers "nothing"
+unless overridden: a firmware that reports taps says so.
 
 #### `xpui_fui::Platform::has_touch`
 

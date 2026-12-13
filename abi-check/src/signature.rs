@@ -64,6 +64,6 @@ pub(crate) fn rust_for_c<'a>(c_type: &str, extra: &'a [(&'a str, &'a str)]) -> O
     BASE_TYPES
         .iter()
         .chain(extra.iter())
-        .find(|(c, _)| *c == c_type)
+        .find(|(name, _)| *name == c_type)
         .map(|(_, rust)| *rust)
 }

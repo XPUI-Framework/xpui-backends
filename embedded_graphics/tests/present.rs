@@ -24,7 +24,7 @@ use core::pin::pin;
 use core::task::{Context, Poll, Waker};
 
 use xpui::Rect;
-use xpui::host::Canvas;
+use xpui::host::Surface;
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer;
 

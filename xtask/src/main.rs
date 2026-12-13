@@ -118,12 +118,17 @@ const REFERENCE: Option<reference::Reference> = Some(reference::Reference {
 
 /// Bare-metal targets the backends are linted for, whether each is required,
 /// and which backends each compiles. `xpui-dessen` runs only on the dessen VM,
-/// which decodes no compressed instructions, so it has a target of its own.
-const BARE_METAL: [(&str, bool, &[&str]); 3] = [
+/// linted for both of its targets: `riscv32imc`, what an app builds for, and
+/// `riscv32im`, which the VM still runs.
+const BARE_METAL: [(&str, bool, &[&str]); 4] = [
     ("riscv32imc-unknown-none-elf", true, &LINT_CRATES),
     ("thumbv6m-none-eabi", false, &LINT_CRATES),
-    ("riscv32im-unknown-none-elf", true, &["-p", "xpui-dessen"]),
+    ("riscv32imc-unknown-none-elf", true, &DESSEN),
+    ("riscv32im-unknown-none-elf", true, &DESSEN),
 ];
+
+/// The dessen backend, alone: the only one that runs on the dessen VM.
+const DESSEN: [&str; 2] = ["-p", "xpui-dessen"];
 
 /// What the first two bare-metal runs compile. `xpui-screenshot` is host-only
 /// and `xpui-abi-check` is a build-time tool, so neither belongs here.
@@ -333,9 +338,9 @@ fn tests() -> Result<String, String> {
 ///
 /// The host build never parses code behind `cfg(target_os = "none")` — no
 /// allocator, no panic handler — so these are the only gates that reach it
-/// before a firmware build does. Neither target has atomic compare-and-swap:
-/// load and store only, never `swap`, `fetch_or` or `compare_exchange`. The
-/// second is a second architecture rather than a stricter one.
+/// before a firmware build does. None of these targets has atomic compare-and-swap:
+/// load and store only, never `swap`, `fetch_or` or `compare_exchange`.
+/// `thumbv6m` is a second architecture rather than a stricter one.
 fn bare_metal(notes: &mut Vec<String>) -> Result<(), String> {
     {
         for (triple, required, crates) in BARE_METAL {
@@ -358,18 +363,22 @@ fn bare_metal(notes: &mut Vec<String>) -> Result<(), String> {
                 arguments.extend_from_slice(crates);
                 arguments.extend_from_slice(&["--target", triple, "--", "-D", "warnings"]);
                 cargo::cargo(&arguments)?;
-                notes.push(triple.to_string());
+                notes.push(if crates == DESSEN {
+                    format!("xpui-dessen for {triple}")
+                } else {
+                    triple.to_string()
+                });
                 // Every dessen app links its host (`--cfg xpui_static_host`),
                 // a path no other build compiles: lint it as the apps build it,
                 // in a target directory of its own so the two do not keep
                 // invalidating each other.
-                if triple == "riscv32im-unknown-none-elf" {
+                if crates == DESSEN {
                     let mut linked =
                         vec!["clippy", "--release", "--target-dir", "target/static-host"];
                     linked.extend_from_slice(crates);
                     linked.extend_from_slice(&["--target", triple, "--", "-D", "warnings"]);
                     cargo::cargo_with_rustflags("--cfg xpui_static_host", &linked)?;
-                    notes.push(format!("{triple} with xpui_static_host"));
+                    notes.push(format!("xpui-dessen for {triple}, as an app links it"));
                 }
             }
         }

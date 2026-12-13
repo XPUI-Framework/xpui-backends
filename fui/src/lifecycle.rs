@@ -95,7 +95,7 @@ pub unsafe extern "C" fn xpui_screen_on_enter(handle: *mut c_void) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xpui_screen_loop(handle: *mut c_void) {
     // Safety: the caller's, as documented above.
-    unsafe { with(handle, |driver| driver.loop_()) }
+    unsafe { with(handle, |driver| driver.run_loop()) }
 }
 
 /// The screen is being taken off the stack.

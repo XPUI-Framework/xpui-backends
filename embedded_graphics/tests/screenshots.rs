@@ -19,8 +19,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use xpui::screen::Screen;
 use xpui::{
-    App, Button, Hint, List, ListRow, Modal, NavigationScreen, ProgressBar, PushButton, Scrim,
-    ScrollView, Section, Slider, Stepper, Text, Toggle, View, hstack, vstack,
+    App, BarButton, Hint, Ink, Key, List, ListRow, Modal, NavigationScreen, Pen, Point,
+    ProgressView, Reading, Rect, Scrim, ScrollView, Section, Slider, Stepper, Text, Toggle, View,
+    hstack, vstack,
 };
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer as TestDisplay;
@@ -71,11 +72,33 @@ impl Screen for Shelf {
     fn body(&self) -> impl View<Self::Message> {
         NavigationScreen::new(Text::new("Middlemarch"))
             .title("Shelf 3")
-            .toolbar([PushButton::new("New Shelf", ()), PushButton::new("?", ())])
+            .toolbar([BarButton::new(plus, "New Shelf", ()), BarButton::help(())])
             .hint("Tap a book to move it.")
     }
 
     fn update(&mut self, _message: ()) {}
+}
+
+/// A plus a third of the glyph's width each way from its middle: this crate
+/// has no icon set of its own to take one from.
+fn plus(pen: &Pen, bounds: Rect) {
+    let middle = Point::new(
+        bounds.x() + bounds.width() / 2,
+        bounds.y() + bounds.height() / 2,
+    );
+    let reach = bounds.width() / 3;
+    pen.line(
+        Point::new(middle.x - reach, middle.y),
+        Point::new(middle.x + reach, middle.y),
+        1,
+        Ink::Black,
+    );
+    pen.line(
+        Point::new(middle.x, middle.y - reach),
+        Point::new(middle.x, middle.y + reach),
+        1,
+        Ink::Black,
+    );
 }
 
 struct Settings {
@@ -92,7 +115,7 @@ impl Screen for Settings {
                 .push(ListRow::new("Storage").subtitle("3.1 GB free").on_tap(()))
                 .push(ListRow::new("Language").value("English").on_tap(())),
             Toggle::new("Hyphenation", self.hyphenation, "On", "Off").on_change(|_| ()),
-            ProgressBar::percent(62),
+            ProgressView::percent(62).label(""),
         ])
         .title("Settings")
     }
@@ -115,10 +138,10 @@ impl Screen for Light {
         NavigationScreen::new(vstack![16;
             hstack![8; Text::new("Brightness").bold(), Text::new("60%")],
             Stepper::new(self.level).on_change(|v| v),
-            Slider::new(self.level, 100).on_change(|v| v),
+            Slider::new(Reading { value: self.level, max: 100 }).on_change(|v| v),
         ])
         .title("Light")
-        .hints(Hint::Standard, Hint::text("Save"), Hint::None, Hint::None)
+        .button_hints(Hint::Standard, Hint::text("Save"), Hint::None, Hint::None)
     }
 
     fn update(&mut self, message: Self::Message) {
@@ -225,8 +248,8 @@ fn settings_screen() {
     assert_eq!(rule, 0, "a root bar is not ruled");
 }
 
-/// A pushed screen: the way back, its title and a rule, two outlined toolbar
-/// buttons, and a hint over the content's bottom.
+/// A pushed screen: the way back, its title and a rule, two toolbar glyphs,
+/// and a hint over the content's bottom.
 #[test]
 fn pushed_screen() {
     let _guard = serial();
@@ -236,7 +259,7 @@ fn pushed_screen() {
     app.render();
     capture(backend, "pushed");
 
-    // The 40-px bar ends at 48; a toolbar button's focus ring reaches 7 px
+    // The 40-px bar ends at 48; a toolbar button's focus mark reaches 7 px
     // past it, and the rule sits 2 px clear of that.
     let rule = backend.with_display(|d| d.ink_in(0, 57, WIDTH, 1));
     assert_eq!(rule, WIDTH as usize, "the rule spans the panel");
@@ -310,7 +333,7 @@ fn a_long_page_scrolled_to_the_bottom() {
 
     // Wrap backwards to the last control.
     backend.begin_frame(0);
-    backend.press(Button::Up);
+    backend.press(Key::Up);
     app.tick();
     app.render();
 
@@ -332,4 +355,157 @@ fn a_long_page_scrolled_to_the_bottom() {
         usize::try_from(WIDTH).unwrap(),
         "only the rule; content scrolled up under the header must be clipped away"
     );
+}
+
+/// Two books over a footer of three tabs, the first showing. What it was
+/// sent, in `sent`.
+#[derive(Default)]
+struct Tabbed {
+    sent: std::rc::Rc<std::cell::RefCell<Vec<usize>>>,
+}
+
+/// A tab's icon: a solid square.
+static TAB_ICON: [u8; 3 * 24] = [0x00; 3 * 24];
+
+impl Screen for Tabbed {
+    type Message = usize;
+
+    fn body(&self) -> impl View<Self::Message> {
+        let books = List::new()
+            .push(ListRow::new("Middlemarch").on_tap(0))
+            .push(ListRow::new("Persuasion").on_tap(1));
+        let tabs = ["Home", "Files", "Settings"]
+            .map(|title| xpui::Label::image(xpui::Image::new(&TAB_ICON, 24, 24), title));
+        let bar = xpui::TabBar::new(tabs, Some(0)).on_select(|index| 10 + index);
+        NavigationScreen::new(books).title("Shelf").footer(bar)
+    }
+
+    fn update(&mut self, message: Self::Message) {
+        self.sent.borrow_mut().push(message);
+    }
+}
+
+/// The keys walk off the last book into the tab bar: Down three times puts
+/// focus on the second tab, highlighted, while the first stays marked as
+/// showing.
+#[test]
+fn a_tab_bar_walked_by_the_keys() {
+    let _guard = serial();
+    let backend = install();
+    let mut app = App::new(Tabbed::default());
+    app.render();
+
+    for frame in 1..=3 {
+        backend.begin_frame(frame);
+        backend.press(Key::Down);
+        app.tick();
+        app.render();
+    }
+
+    capture(backend, "tab_bar_focused");
+}
+
+/// The tab bar as the foot of a panel with no keys, so no hint band under it:
+/// two Downs highlight the showing tab. The highlight keeps 2 px clear of
+/// the tab's mark and stays inside the bar, off the panel's edge.
+#[test]
+fn a_tab_bar_at_the_panels_foot_highlights_its_showing_tab() {
+    let _guard = serial();
+    let metrics = xpui_chrome::Metrics::DEFAULT.without_button_hints();
+    let backend = Backend::new(TestDisplay::new(WIDTH, HEIGHT), Palette::INK_IS_ON)
+        .with_metrics(metrics)
+        .leaked();
+    // Safety: serialised by `SERIAL`, and nothing has rendered on this backend.
+    unsafe { xpui::host::install(backend) };
+    let mut app = App::new(Tabbed::default());
+    app.render();
+
+    for frame in 1..=2 {
+        backend.begin_frame(frame);
+        backend.press(Key::Down);
+        app.tick();
+        app.render();
+    }
+
+    capture(backend, "tab_bar_footer_focused");
+    // The room under the content stays clear: the highlight stays inside
+    // the bar.
+    assert_eq!(
+        backend.with_display(|display| display.ink_in(0, HEIGHT - 9, WIDTH, 9)),
+        0,
+        "the highlight reached the panel's edge"
+    );
+}
+
+/// Somewhere on the middle tab, "Files", in the bar above the hint band.
+const FILES: Point = Point::new(WIDTH / 2, 720);
+
+/// With keys and a touchscreen, an X4 Pro, a tap on a tab selects it,
+/// painted as three Downs paint it, then sends it in the frame after; the
+/// keys go on from there.
+#[test]
+fn a_tap_on_a_tab_highlights_it_on_a_board_with_keys_and_touch() {
+    let _guard = serial();
+    let backend = Backend::new(TestDisplay::new(WIDTH, HEIGHT), Palette::INK_IS_ON)
+        .with_touchscreen(true)
+        .leaked();
+    // Safety: serialised by `SERIAL`, and nothing has rendered on this backend.
+    unsafe { xpui::host::install(backend) };
+    let screen = Tabbed::default();
+    let sent = screen.sent.clone();
+    let mut app = App::new(screen);
+    app.render();
+
+    backend.begin_frame(1);
+    backend.tap(FILES);
+    app.tick();
+    app.render();
+    assert!(sent.borrow().is_empty(), "the selection is painted first");
+    capture(backend, "tab_bar_focused");
+
+    backend.begin_frame(2);
+    app.tick();
+    app.render();
+    assert_eq!(*sent.borrow(), [11], "then the tap sends the middle tab");
+
+    backend.begin_frame(3);
+    backend.press(Key::Confirm);
+    app.tick();
+    app.render();
+    assert_eq!(
+        *sent.borrow(),
+        [11, 11],
+        "Confirm, from where the finger was"
+    );
+}
+
+/// On a touch-only board nothing is highlighted until a tap: then the tap selects
+/// the tab, painted as with keys, and sends it in the frame after.
+#[test]
+fn a_tap_on_a_tab_highlights_it_on_a_touch_only_board() {
+    let _guard = serial();
+    let backend = Backend::new(TestDisplay::new(WIDTH, HEIGHT), Palette::INK_IS_ON)
+        .touch_only()
+        .leaked();
+    // Safety: serialised by `SERIAL`, and nothing has rendered on this backend.
+    unsafe { xpui::host::install(backend) };
+    let screen = Tabbed::default();
+    let sent = screen.sent.clone();
+    let mut app = App::new(screen);
+    app.render();
+    let before = backend.with_display(|display| display.ink().to_vec());
+
+    backend.begin_frame(1);
+    backend.tap(FILES);
+    app.tick();
+    app.render();
+    assert!(sent.borrow().is_empty(), "the selection is painted first");
+    let after = backend.with_display(|display| display.ink().to_vec());
+    assert!(before != after, "no highlight before the tap; one after it");
+    capture(backend, "tab_bar_focused");
+
+    backend.begin_frame(2);
+    app.tick();
+    app.render();
+    assert_eq!(*sent.borrow(), [11], "then the tap sends the middle tab");
 }

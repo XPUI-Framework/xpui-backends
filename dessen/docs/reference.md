@@ -16,6 +16,7 @@ is, the compiler agrees with.
 | Host | [backend](reference/backend.md) | `Backend`, `Device`, `install` and `run` |
 | Input | [input](reference/input.md) | the `input` module: how one dessen event becomes `xpui` frames |
 | Data | [board](reference/board.md) | the `library` and `status` modules: the shelf, covers, clock and battery |
+| Device | [system](reference/system.md) | `heap!`, `stack!` and the `system` module: what an app takes from dessen |
 | Doubles | [testing](reference/testing.md) | the `testing` module: dessen's calls off the VM, recorded |
 
 Every `rust` block on these pages is compiled and run by the gate's doctests,

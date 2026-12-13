@@ -10,9 +10,9 @@ pub(crate) use dessen::dsn_describe;
 #[cfg(target_arch = "riscv32")]
 pub(crate) use dessen::{
     dsn_battery, dsn_bitmap, dsn_book_cover, dsn_book_progress, dsn_button_hints, dsn_clear,
-    dsn_clock, dsn_device, dsn_fill, dsn_fill_round, dsn_line, dsn_line_height, dsn_measure_text,
-    dsn_recent_shelf, dsn_recents, dsn_refresh, dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
-    dsn_wait_event,
+    dsn_clock, dsn_device, dsn_fill, dsn_fill_round, dsn_image_draw, dsn_line, dsn_line_height,
+    dsn_measure_text, dsn_recent_shelf, dsn_recents, dsn_refresh, dsn_screen, dsn_set_clip,
+    dsn_stroke, dsn_text_box, dsn_wait_event,
 };
 
 #[cfg(all(not(target_arch = "riscv32"), feature = "inspect"))]
@@ -20,7 +20,7 @@ pub(crate) use crate::testing::calls::dsn_describe;
 #[cfg(not(target_arch = "riscv32"))]
 pub(crate) use crate::testing::calls::{
     dsn_battery, dsn_bitmap, dsn_book_cover, dsn_book_progress, dsn_button_hints, dsn_clear,
-    dsn_clock, dsn_device, dsn_fill, dsn_fill_round, dsn_line, dsn_line_height, dsn_measure_text,
-    dsn_recent_shelf, dsn_recents, dsn_refresh, dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
-    dsn_wait_event,
+    dsn_clock, dsn_device, dsn_fill, dsn_fill_round, dsn_image_draw, dsn_line, dsn_line_height,
+    dsn_measure_text, dsn_recent_shelf, dsn_recents, dsn_refresh, dsn_screen, dsn_set_clip,
+    dsn_stroke, dsn_text_box, dsn_wait_event,
 };

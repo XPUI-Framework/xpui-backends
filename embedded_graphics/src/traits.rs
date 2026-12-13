@@ -4,7 +4,7 @@
 use embedded_graphics::prelude::*;
 
 use xpui::host::{Clock, FontId, FontRole, FontStyle, InputSource, TextMetrics};
-use xpui::{Button, Point, SwipeDir};
+use xpui::{Key, Point, SwipeDir};
 
 use crate::backend::Backend;
 use crate::fonts;
@@ -29,15 +29,15 @@ impl<D: DrawTarget> TextMetrics for Backend<D> {
 }
 
 impl<D: DrawTarget> InputSource for Backend<D> {
-    fn was_pressed(&self, button: Button) -> bool {
+    fn was_pressed(&self, button: Key) -> bool {
         self.frame.with_ref(|frame| frame.input.was_pressed(button))
     }
 
-    fn is_pressed(&self, button: Button) -> bool {
+    fn is_pressed(&self, button: Key) -> bool {
         self.frame.with_ref(|frame| frame.input.is_pressed(button))
     }
 
-    fn was_released(&self, button: Button) -> bool {
+    fn was_released(&self, button: Key) -> bool {
         self.frame
             .with_ref(|frame| frame.input.was_released(button))
     }
@@ -51,6 +51,17 @@ impl<D: DrawTarget> InputSource for Backend<D> {
     /// than what the frame carries: this describes the device.
     fn has_left_right_keys(&self) -> bool {
         self.left_right_keys
+    }
+
+    /// `false` once the caller said [`touch_only`](crate::Backend::touch_only).
+    fn has_keys(&self) -> bool {
+        self.has_keys
+    }
+
+    /// `true` once the caller said [`with_touchscreen`](crate::Backend::with_touchscreen)
+    /// or [`touch_only`](crate::Backend::touch_only).
+    fn has_touchscreen(&self) -> bool {
+        self.has_touchscreen
     }
 
     fn tap(&self) -> Option<Point> {
@@ -112,11 +123,11 @@ impl<D: DrawTarget> xpui::testing::Drive for Backend<D> {
         self.begin_frame(millis);
     }
 
-    fn inject_press(&self, button: Button) {
+    fn inject_press(&self, button: Key) {
         self.press(button);
     }
 
-    fn inject_release(&self, button: Button) {
+    fn inject_release(&self, button: Key) {
         self.release(button);
     }
 

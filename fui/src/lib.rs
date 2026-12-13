@@ -29,14 +29,14 @@
 //! # Wiring it up
 //!
 //! ```rust,no_run
-//! # use xpui::Button;
+//! # use xpui::Key;
 //! # use xpui_fui::{Backend, Platform};
 //! # struct MyPlatform;
 //! # impl Platform for MyPlatform {
 //! #     fn millis(&self) -> u32 { 0 }
-//! #     fn was_pressed(&self, _button: Button) -> bool { false }
-//! #     fn is_pressed(&self, _button: Button) -> bool { false }
-//! #     fn was_released(&self, _button: Button) -> bool { false }
+//! #     fn was_pressed(&self, _button: Key) -> bool { false }
+//! #     fn is_pressed(&self, _button: Key) -> bool { false }
+//! #     fn was_released(&self, _button: Key) -> bool { false }
 //! #     fn has_left_right_keys(&self) -> bool { false }
 //! # }
 //! # let mut framebuffer = [0u8; 480 * 800 / 8];

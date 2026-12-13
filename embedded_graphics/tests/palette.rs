@@ -4,32 +4,17 @@
 //! states the convention instead of the enum variant; these tests prove the
 //! names describe what actually reaches the display.
 
-use std::sync::{Mutex, MutexGuard};
-
 use embedded_graphics::pixelcolor::BinaryColor;
-use xpui::{Rect, Renderer};
+use xpui::Rect;
+use xpui::host::Surface;
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer;
 
-/// These tests install a global host, so they cannot overlap. Without this two
-/// of them race on the backend's `RefCell` and one panics "already borrowed".
-static SERIAL: Mutex<()> = Mutex::new(());
-
-fn serial() -> MutexGuard<'static, ()> {
-    SERIAL
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// Fills the whole panel with ink and reports how many pixels came back set.
 fn set_pixels_when_filled_with_ink(palette: Palette<BinaryColor>) -> usize {
-    let _guard = serial();
     let backend = Backend::leak(Framebuffer::new(16, 16), palette);
-    // Safety: serialised by `SERIAL`, and this backend has not rendered yet.
-    unsafe { xpui::host::install(backend) };
-
-    Renderer::clear();
-    Renderer::fill_rect(Rect::new(0, 0, 16, 16), true);
+    backend.clear();
+    backend.fill_rect(Rect::new(0, 0, 16, 16), true);
     backend.with_display(|f| f.ink_count())
 }
 

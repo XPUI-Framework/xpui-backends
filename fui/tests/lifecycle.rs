@@ -72,8 +72,9 @@ impl Screen for Probe {
 
     fn update(&mut self, _message: Self::Message) {}
 
-    fn tick(&mut self) {
+    fn tick(&self) -> Option<Self::Message> {
         FRAMES.fetch_add(1, Ordering::Relaxed);
+        None
     }
 
     fn on_enter(&mut self) {

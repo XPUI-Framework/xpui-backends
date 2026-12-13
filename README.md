@@ -12,7 +12,7 @@
 > notice. Use at your own risk.
 
 The three things that put `xpui` pixels on a panel, and the two helpers they
-need. A backend answers five traits — `Canvas`, `TextMetrics`, `Chrome`,
+need. A backend answers five traits — `Surface`, `TextMetrics`, `Chrome`,
 `InputSource`, `Clock` — and the framework calls nothing else; in practice you
 write four, because `Chrome` comes from a macro, and the sixth trait a running
 screen needs, `Navigator`, is the application's. Which of the three backends you

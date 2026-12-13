@@ -19,14 +19,14 @@ xpui-fui = { git = "https://github.com/XPUI-Framework/xpui-backends", branch = "
 ```
 
 ```rust,no_run
-# use xpui::Button;
+# use xpui::Key;
 # use xpui_fui::{Backend, Platform};
 # struct MyPlatform;
 # impl Platform for MyPlatform {
 #     fn millis(&self) -> u32 { 0 }
-#     fn was_pressed(&self, _button: Button) -> bool { false }
-#     fn is_pressed(&self, _button: Button) -> bool { false }
-#     fn was_released(&self, _button: Button) -> bool { false }
+#     fn was_pressed(&self, _button: Key) -> bool { false }
+#     fn is_pressed(&self, _button: Key) -> bool { false }
+#     fn was_released(&self, _button: Key) -> bool { false }
 #     fn has_left_right_keys(&self) -> bool { false }
 # }
 # let mut framebuffer = [0u8; 480 * 800 / 8];
@@ -44,6 +44,11 @@ A firmware compiles two sources, `cpp/xpui_fui.cpp` and FreeInkUI's own
 [CMake](https://cmake.org/). `Platform` is the one thing this crate
 cannot supply: whatever drives the panel already knows whether a button was
 pressed, so it implements those five methods and the backend forwards to it.
+
+**The backend is the firmware's.** The firmware that attaches the
+framebuffer and installs the backend holds the panel either way. A screen,
+created through the C ABI, never holds the backend: it draws through its
+views, and art goes on a `Canvas`, with the `Pen` it is handed.
 
 ## Requirements
 

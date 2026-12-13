@@ -14,6 +14,7 @@ does.
 | [`Backend`](#xpui_dessenbackend) | An `xpui` host over dessen's calls. |
 | [`Device`](#xpui_dessendevice) | What the backend needs to know about the device, read from dessen. |
 | [`main!`](#xpui_dessenmain) | Writes the app's entry point: installs the backend, builds the app with `$app`, a `fn() -> xpui::App`, and runs it until it finishes. |
+| [`Installed`](#xpui_desseninstalled) | The installed backend, as `install` hands it to `run`. |
 | [`install`](#xpui_desseninstall) | Builds a backend for the running device and installs it as `xpui`'s host. |
 | [`run`](#xpui_dessenrun) | Runs `app` until its last screen finishes, then returns 0 for the app to exit with. |
 
@@ -25,17 +26,30 @@ An `xpui` host over dessen's calls.
 pub struct Backend
 ```
 
-It implements all five host traits: `Canvas` and `TextMetrics` over dessen's
+It implements all five host traits: `Surface` and `TextMetrics` over dessen's
 drawing calls, `Chrome` from xpui-chrome's painting with the button hints
 left to the host (`dsn_button_hints`), and `InputSource`
-and `Clock` from the frame [`run`](#xpui_dessenrun) feeds it. Most apps never
-build one by hand: [`install`](#xpui_desseninstall) builds it for the running
-device.
+and `Clock` from the frame [`run`](#xpui_dessenrun) feeds it.
 
-**Example — a backend for a device described by hand**
+**An app never holds one.** [`install`](#xpui_desseninstall) builds it for the
+running device and hands back an [`Installed`](#xpui_desseninstalled) token,
+which draws nothing, so an app reaches the panel only through its views. A
+test builds one with [`testing::backend`](testing.md#xpui_dessentestingbackend)
+or reaches the installed one with
+[`testing::installed`](testing.md#xpui_dessentestinginstalled); both exist only
+off `riscv32`, so code that reaches for them does not build for a device.
+
+**Raw dessen calls are outside XPUI.** An app depends on `dessen` itself, for
+`heap!` and `stack!`, so it can call `dessen::dsn_fill` or `dsn_text_box`, or
+implement `xpui::host::Surface` over them. What it draws that way bypasses
+layout, focus, reports and the walks; a screen draws through its views, and
+art goes on a `Canvas`, with the `Pen` it is handed.
+
+**Example — a backend for a device described by hand, in a test**
 
 ```rust
-use xpui_dessen::{Backend, Device};
+use xpui::host::InputSource;
+use xpui_dessen::{Device, testing};
 
 let touch_only = Device {
     width: 480,
@@ -44,28 +58,8 @@ let touch_only = Device {
     has_buttons: false,
     hint_height: 0,
 };
-let backend = Backend::new(touch_only);
-assert_eq!(backend.device(), touch_only);
-```
-
-### Creating a backend
-
-#### `xpui_dessen::Backend::new`
-
-A backend for `device`, with chrome sized to its panel.
-
-```text
-pub fn new(device: Device) -> Backend
-```
-
-### Reading it back
-
-#### `xpui_dessen::Backend::device`
-
-The device this backend was built for.
-
-```text
-pub fn device(&self) -> Device
+let backend = testing::backend(touch_only);
+assert!(backend.has_touchscreen() && !backend.has_keys());
 ```
 
 ## `xpui_dessen::Device`
@@ -132,12 +126,41 @@ xpui_dessen::main!(app);
 theme while it builds the first screen. The app then needs no `unsafe` of its
 own and can `#![forbid(unsafe_code)]`.
 
+## `xpui_dessen::Installed`
+
+The installed backend, as `install` hands it to `run`.
+
+```text
+pub struct Installed
+```
+
+The app passes it from `install` to `run`, as [`main!`](#xpui_dessenmain) does,
+and can do nothing else with it.
+
+**Example — the token is no canvas**
+
+```rust,compile_fail,E0599
+use xpui::{Point, Rect};
+use xpui::host::Surface;
+
+let installed = xpui_dessen::install();
+installed.fill_rect(Rect::new(0, 0, 10, 10), true);
+```
+
+**Example — nor is there another way to a backend**
+
+```rust,compile_fail,E0624
+use xpui_dessen::{Backend, Device};
+
+let backend = Backend::new(Device::read());
+```
+
 ## `xpui_dessen::install`
 
 Builds a backend for the running device and installs it as `xpui`'s host.
 
 ```text
-pub fn install() -> &'static Backend
+pub fn install() -> Installed
 ```
 
 Call it once, before the first screen is built; `main!` does. The backend lives
@@ -150,12 +173,35 @@ installed.
 Runs `app` until its last screen finishes, then returns 0 for the app to exit with.
 
 ```text
-pub fn run(backend: &Backend, app: App) -> i32
+pub fn run(installed: Installed, app: App) -> i32
 ```
 
 Paints the first frame, then for each dessen event feeds its frames and
-refreshes the panel when anything repainted. Back on the root screen finishes
-it, which is how a dessen app is expected to quit.
+refreshes the panel when anything repainted. An event, and a frame that reached
+the panel, are followed by a quiet frame, and so on while they repaint: a
+screen can show "Connecting" from `update` and make the call that blocks from
+`tick`, which dessen would otherwise not run until the next event, and a screen
+following a download from `tick` can let an event's own frame act on it first.
+Back on the root screen finishes it, which is how a dessen app is expected to
+quit.
+
+**A frame runs when an event arrives, and after one that repainted.**
+`dsn_wait_event` blocks, and dessen has no timer event, so `Screen::tick` is
+called once per event (a key, a tap, each step of a hold), once after each
+event, and once after each frame that reached the panel, never on a clock: a
+reply that arrives on its own is noticed at the next input. Each frame that
+repainted is handed to the firmware before the app runs on, so what it shows is
+on the panel before the next frame blocks.
+
+**Work that blocks shows its progress through XPUI, never by drawing.** Work
+made of calls that each block is the screen's state, one step a frame: `update`
+moves to the next step and returns, the frame shows its words, and the quiet
+frame after it calls `tick`, which hands that step's message to `update` to
+make the one call. The `xpui-components` skill's `waiting-and-lists.md` has the
+example, compiled. One call that reports how it goes in words puts up a
+`Popup` with `show()` and says each step with `ShownPopup::message`; one with a
+percentage, `ShownPopup::progress`. An app has no call that draws or refreshes
+the panel itself.
 
 **Example — the app ends when Back leaves its only screen**
 
@@ -173,9 +219,9 @@ impl Screen for Hello {
 }
 
 let _guard = testing::lock();
-let backend = xpui_dessen::install();
+let installed = xpui_dessen::install();
 testing::events(&[dessen::DSN_EV_BACK as u32]);
-assert_eq!(xpui_dessen::run(backend, App::new(Hello)), 0);
+assert_eq!(xpui_dessen::run(installed, App::new(Hello)), 0);
 ```
 
 **See also:** [`input`](input.md)

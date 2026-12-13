@@ -55,7 +55,9 @@ pub const HEIGHT: i32 = 800;
 /// slider values), so two metrics answering the same number would let a
 /// swapped tag pass unnoticed. They are all non-zero for the same reason a
 /// real backend's are — a layout measured against zero collapses silently.
-const METRICS: [i32; 17] = [
+/// `Selection`'s is even, so its lowest bit, "a style is set", is clear and
+/// every focus is the default, the highlight.
+const METRICS: [i32; 20] = [
     8,   // 0  TopPadding
     40,  // 1  HeaderHeight
     12,  // 2  VerticalSpacing
@@ -73,6 +75,9 @@ const METRICS: [i32; 17] = [
     4,   // 14 ListRowGap
     17,  // 15 SubHeaderHeight
     5,   // 16 SpacingSmall
+    3,   // 17 Stroke
+    18,  // 18 Selection
+    2,   // 19 SelectionOffset
 ];
 
 #[unsafe(no_mangle)]
@@ -311,7 +316,7 @@ extern "C" fn xpui_fui_draw_option_popup(
 ) {
     // Safety: the pair the shim was handed, valid for this call.
     let pulled = unsafe { pull(cell, ctx, count, 1) };
-    record(Call::Popup {
+    record(Call::OptionPopup {
         // Safety: the shim's contract — each pointer is null or a
         // NUL-terminated string alive for this call.
         title: unsafe { borrow(title) }.unwrap_or_default(),

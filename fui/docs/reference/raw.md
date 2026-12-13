@@ -27,7 +27,7 @@ others is a link error or a corrupt call frame.
 | | |
 |---|---|
 | [Lifecycle and display](#lifecycle-and-display) | attaching a framebuffer, and pushing a frame to the panel |
-| [Canvas](#canvas) | text, fills, strokes, lines, the dither, the scrim, clipping, bitmaps and icons |
+| [Surface](#surface) | text, fills, strokes, lines, the dither, the scrim, clipping, bitmaps and icons |
 | [Fonts](#fonts) | resolving a role and measuring text |
 | [Theme](#theme) | theme values and the themed components |
 | [`CellFn`](#xpui_fuirawcellfn) | the callback the list and the dialog read their strings through |
@@ -63,7 +63,7 @@ startup, or overrides the second, and the shim calls whichever it has. Rust
 never calls either, so neither has a declaration here, and the ABI test leaves
 both out of its comparison.
 
-## Canvas
+## Surface
 
 | Function | What it does | Rule |
 |---|---|---|

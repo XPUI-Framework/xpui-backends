@@ -1,6 +1,6 @@
 //! The one place this backend's shared state is reached through.
 //!
-//! `xpui::host::Host` requires `Sync`: `loop_` and `render` may run on
+//! `xpui::host::Host` requires `Sync`: `run_loop` and `render` may run on
 //! different tasks. This state sits behind interior mutability, so something
 //! has to make the claim, and the `critical-section` feature chooses how: on,
 //! this is a `critical_section::Mutex<RefCell<T>>` and `Backend` is `Sync` by
@@ -9,7 +9,7 @@
 //! interrupts masked on every text measurement, which is why it is a choice.
 //!
 //! **The guard is held for a whole draw call**, not a memory write: on a
-//! display that writes straight through to the panel, `Canvas::clear` puts
+//! display that writes straight through to the panel, `Surface::clear` puts
 //! the entire transfer inside the critical section. Narrowing it means
 //! taking the display out rather than borrowing it — `Backend::loan_display`.
 

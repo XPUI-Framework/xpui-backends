@@ -18,7 +18,7 @@ name = "xpui_eg"
 crate-type = ["rlib"]
 
 [dependencies]
-xpui.workspace = true
+xpui = { workspace = true, features = ["touch"] }
 xpui-chrome.workspace = true
 embedded-graphics = "0.8"
 

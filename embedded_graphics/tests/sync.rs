@@ -33,8 +33,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use embedded_graphics::pixelcolor::BinaryColor;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::Rectangle;
-use xpui::host::{Canvas, InputSource};
-use xpui::{Button, Rect};
+use xpui::host::{InputSource, Surface};
+use xpui::{Key, Rect};
 use xpui_eg::{Backend, Palette};
 
 const WIDTH: u32 = 64;
@@ -114,7 +114,7 @@ fn concurrent_access_never_overlaps() {
                     backend.fill_rect(Rect::new(0, 0, 16, 16), true);
                     backend.scrim(Rect::new(0, 0, 16, 16));
                     let _ = backend.screen_size();
-                    let _ = backend.was_pressed(Button::Confirm);
+                    let _ = backend.was_pressed(Key::Confirm);
                 }
             });
         }

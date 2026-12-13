@@ -3,10 +3,10 @@
 //! takes, never with a stray line break inside a label or a value.
 #![cfg(feature = "inspect")]
 
-use xpui::host::Canvas;
+use xpui::host::Surface;
 use xpui::{Point, Rect, Size};
+use xpui_dessen::Device;
 use xpui_dessen::testing::{self, Op};
-use xpui_dessen::{Backend, Device};
 
 const PORTRAIT: Device = Device {
     width: 480,
@@ -19,7 +19,7 @@ const PORTRAIT: Device = Device {
 fn described(kind: &str, label: &str, props: &[(&str, &str)]) -> Vec<Op> {
     let _guard = testing::lock();
     testing::reset(PORTRAIT);
-    Backend::new(PORTRAIT).describe(
+    testing::backend(PORTRAIT).describe(
         kind,
         Rect {
             origin: Point::new(3, 4),

@@ -21,7 +21,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 authors = ["Thiago Holanda <unnamedd@gmail.com>"]
@@ -35,7 +35,8 @@ xpui-chrome = { git = "https://github.com/XPUI-Framework/xpui-chrome", branch = 
 # The dessen app SDK, for `xpui-dessen`: a crate in a subdirectory of the
 # dessen repository, which cargo finds by name. Calls and constants only; the
 # app, not the backend, turns on dessen's entry point and heap.
-dessen = { git = "https://github.com/Free-Ink/dessen", branch = "master", default-features = false }
+# Temporary: improvements-on-sdk until its pull request is merged into master.
+dessen = { git = "https://github.com/Free-Ink/dessen", branch = "improvements-on-sdk", default-features = false }
 
 xpui-abi-check = { path = "abi-check" }
 # `default-features = false` here so a member that only wants `Framebuffer`

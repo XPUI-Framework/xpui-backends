@@ -178,8 +178,8 @@ fn an_empty_c_side_is_refused() {
 #[test]
 #[should_panic(expected = "nothing was parsed from the Rust side")]
 fn an_empty_rust_side_is_refused() {
-    let c = signatures_from_c("void xpui_a(void);", Path::new("<test>"), &FIXTURE);
-    xpui_abi_check::assert_agree("fixture", &c, &Signatures::new());
+    let from_c = signatures_from_c("void xpui_a(void);", Path::new("<test>"), &FIXTURE);
+    xpui_abi_check::assert_agree("fixture", &from_c, &Signatures::new());
 }
 
 /// A boundary's prefix decides what is compared, on **both** sides.
@@ -199,12 +199,12 @@ fn the_prefix_narrows_both_sides_alike() {
     let source = "void xpui_host_battery(void);\nvoid xpui_app_start(void);";
     let rust = "pub fn xpui_host_battery();\npub fn xpui_app_start();";
 
-    let c = signatures_from_c(source, Path::new("<test>"), &HOST_ONLY);
-    let r = signatures_from_rust(rust, &HOST_ONLY);
+    let from_c = signatures_from_c(source, Path::new("<test>"), &HOST_ONLY);
+    let from_rust = signatures_from_rust(rust, &HOST_ONLY);
 
-    assert_eq!(c.keys().collect::<Vec<_>>(), ["xpui_host_battery"]);
+    assert_eq!(from_c.keys().collect::<Vec<_>>(), ["xpui_host_battery"]);
     assert_eq!(
-        r.keys().collect::<Vec<_>>(),
+        from_rust.keys().collect::<Vec<_>>(),
         ["xpui_host_battery"],
         "the Rust side ignored the prefix and kept xpui_app_start"
     );

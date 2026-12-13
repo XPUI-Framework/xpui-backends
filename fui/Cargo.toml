@@ -27,7 +27,7 @@ crate-type = ["rlib"]
 testing = []
 
 [dependencies]
-xpui.workspace = true
+xpui = { workspace = true, features = ["touch"] }
 
 [dev-dependencies]
 xpui = { workspace = true, features = ["testing"] }
