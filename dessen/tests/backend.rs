@@ -3,16 +3,20 @@
 
 use dessen::{
     DSN_BITMAP_MASK, DSN_BLACK, DSN_EV_BACK, DSN_EV_CONFIRM, DSN_EV_LONG_PRESS, DSN_EV_NEXT,
-    DSN_EV_PREV, DSN_EV_SIDEWAYS, DSN_EV_TAP, DSN_FONT_BODY, DSN_FONT_SMALL, DSN_FONT_TITLE,
-    DSN_LIGHT_GRAY, DSN_SCRIM, DSN_TEXT_BOLD, DSN_TEXT_INVERTED, DSN_WHITE,
+    DSN_EV_PREV, DSN_EV_SIDEWAYS, DSN_FONT_BODY, DSN_FONT_SMALL, DSN_FONT_TITLE, DSN_LIGHT_GRAY,
+    DSN_SCRIM, DSN_TEXT_BOLD, DSN_TEXT_INVERTED, DSN_WHITE,
 };
-use xpui::host::{FontRole, FontStyle, Ink, InputSource, Shape, Surface, TextMetrics};
-use xpui::{
-    App, Button, Element, InputMask, List, ListRow, Modifiers, NavigationScreen, Point, Rect,
-    Screen, Size, Text, vstack,
+use xpui::host::{
+    Chrome, FontRole, FontStyle, Hint, Ink, InputSource, Shape, Surface, TextMetrics,
 };
+use xpui::{App, Key, List, ListRow, NavigationScreen, Point, Rect, Screen, Size, View};
 use xpui_dessen::testing::{self, Op};
 use xpui_dessen::{Device, Installed};
+#[cfg(feature = "touch")]
+use {
+    dessen::DSN_EV_TAP,
+    xpui::{InputMask, Modifiers, Text, vstack},
+};
 
 const PORTRAIT: Device = Device {
     width: 480,
@@ -41,20 +45,21 @@ fn install(device: Device) -> Installed {
     xpui_dessen::install()
 }
 
+#[cfg(feature = "touch")]
 fn tap(x: u32, y: u32) -> u32 {
     DSN_EV_TAP as u32 | x << 8 | y << 20
 }
 
 fn texts(ops: &[Op]) -> Vec<(i32, i32, String)> {
     let text = |op: &Op| match op {
-        Op::Text(x, y, s, _, _) => Some((*x, *y, s.clone())),
+        Op::Text(x, y, words, _, _) => Some((*x, *y, words.clone())),
         _ => None,
     };
     ops.iter().filter_map(text).collect()
 }
 
 fn shows(ops: &[Op], label: &str) -> bool {
-    texts(ops).iter().any(|(_, _, s)| s == label)
+    texts(ops).iter().any(|(_, _, words)| words == label)
 }
 
 #[test]
@@ -106,15 +111,41 @@ fn a_fill_is_one_dessen_call_in_its_paint() {
     backend.fill_shape(button, Shape::Capsule, Ink::Black);
     backend.fill_shape(button, Shape::Rect, Ink::Grey);
     backend.fill_shape(button, Shape::Circle, Ink::White);
+    // Light grey is dessen's light grey: CrossPoint's `LightGray`.
+    backend.fill_shape(button, Shape::Rounded(6), Ink::LightGrey);
     assert_eq!(
         testing::take_ops(),
         vec![
             Op::FillRound(10, 20, 100, 40, DSN_BLACK, 20),
             Op::Fill(10, 20, 100, 40, DSN_LIGHT_GRAY),
             Op::FillRound(40, 20, 40, 40, DSN_WHITE, 20),
+            Op::FillRound(10, 20, 100, 40, DSN_LIGHT_GRAY, 6),
         ],
         "a circle is the centred square, and a square shape is a plain fill"
     );
+}
+
+#[test]
+fn hints_go_to_the_host_one_a_line_each_cut_to_its_limit() {
+    let _guard = testing::lock();
+    let backend = testing::installed(install(BUTTONS_ONLY));
+    // 31 bytes and a two-byte letter: the cut at 32 falls before it, not
+    // through it.
+    let long = format!("{}é and more", "a".repeat(31));
+    backend.draw_button_hints(&Hint::text(long), &Hint::None, &Hint::Done, &Hint::Standard);
+    let labels = hints(&testing::take_ops()).expect("the host is told the hints");
+    assert_eq!(labels, ["a".repeat(31).as_str(), "", "Done", "Down"]);
+}
+
+/// Left and Right go to the host as the board's words, over Previous and
+/// Next, where a focus walking a row puts them.
+#[test]
+fn the_row_words_go_to_the_host_over_previous_and_next() {
+    let _guard = testing::lock();
+    let backend = testing::installed(install(BUTTONS_ONLY));
+    backend.draw_button_hints(&Hint::Standard, &Hint::None, &Hint::Left, &Hint::Right);
+    let labels = hints(&testing::take_ops()).expect("the host is told the hints");
+    assert_eq!(labels, ["Back", "", "Left", "Right"]);
 }
 
 /// The firmware would draw these in solid ink whatever the paint, an even
@@ -192,7 +223,7 @@ struct Settings {
 impl Screen for Settings {
     type Message = Msg;
 
-    fn body(&self) -> impl Element<Msg> {
+    fn body(&self) -> impl View<Msg> {
         let sleep = if self.slept { "now" } else { "5 min" };
         NavigationScreen::new(
             List::new()
@@ -251,6 +282,7 @@ fn a_list_screen_paints_and_answers_buttons() {
     );
 }
 
+#[cfg(feature = "touch")]
 #[test]
 fn a_tap_acts_on_the_row_under_it() {
     let _guard = testing::lock();
@@ -258,7 +290,7 @@ fn a_tap_acts_on_the_row_under_it() {
     xpui_dessen::run(backend, settings());
     let label = texts(&testing::take_ops())
         .into_iter()
-        .find(|(_, _, s)| s == "Sleep after");
+        .find(|(_, _, words)| words == "Sleep after");
     let (x, y, _) = label.expect("the row is painted");
 
     testing::events(&[tap(x as u32 + 2, y as u32 + 2)]);
@@ -279,14 +311,16 @@ fn back_on_the_root_screen_ends_the_app() {
     );
 }
 
+#[cfg(feature = "touch")]
 struct Holdable {
     presses: u32,
 }
 
+#[cfg(feature = "touch")]
 impl Screen for Holdable {
     type Message = ();
 
-    fn body(&self) -> impl Element<()> {
+    fn body(&self) -> impl View<()> {
         let label = if self.presses == 0 {
             String::from("Hold me")
         } else {
@@ -309,7 +343,7 @@ fn a_long_press_is_four_frames_ending_in_a_lift() {
     assert!(
         frames[..3]
             .iter()
-            .all(|f| f.held == Some(point) && f.tap.is_none())
+            .all(|frame| frame.held == Some(point) && frame.tap.is_none())
     );
     assert_eq!(
         (frames[3].tap, frames[3].released, frames[3].held),
@@ -327,6 +361,7 @@ fn a_long_press_is_four_frames_ending_in_a_lift() {
     );
 }
 
+#[cfg(feature = "touch")]
 #[test]
 fn a_long_press_acts_once() {
     let _guard = testing::lock();
@@ -334,7 +369,7 @@ fn a_long_press_acts_once() {
     xpui_dessen::run(backend, App::new(Holdable { presses: 0 }));
     let label = texts(&testing::take_ops())
         .into_iter()
-        .find(|(_, _, s)| s == "Hold me");
+        .find(|(_, _, words)| words == "Hold me");
     let (x, y, _) = label.expect("the label is painted");
 
     let at = (x as u32 + 2) << 8 | (y as u32 + 2) << 20;
@@ -349,14 +384,16 @@ fn a_long_press_acts_once() {
 
 /// A label that answers a long press only: a tap, or the lift that ends a
 /// hold, reaches it as nothing, so only a long press counts.
+#[cfg(feature = "touch")]
 struct HoldOnly {
     holds: u32,
 }
 
+#[cfg(feature = "touch")]
 impl Screen for HoldOnly {
     type Message = ();
 
-    fn body(&self) -> impl Element<()> {
+    fn body(&self) -> impl View<()> {
         let label = format!("Holds {}", self.holds);
         let held = Text::new(label).on_tap(()).accepting(InputMask::LONG_PRESS);
         NavigationScreen::new(vstack![0; held])
@@ -368,17 +405,19 @@ impl Screen for HoldOnly {
 }
 
 /// Runs a fresh `HoldOnly` through `run` with an event of `kind` at its label.
+#[cfg(feature = "touch")]
 fn hold_only_after(backend: Installed, kind: u32) -> Vec<Op> {
     xpui_dessen::run(backend, App::new(HoldOnly { holds: 0 }));
     let label = texts(&testing::take_ops())
         .into_iter()
-        .find(|(_, _, s)| s == "Holds 0");
+        .find(|(_, _, words)| words == "Holds 0");
     let (x, y, _) = label.expect("the label is painted");
     testing::events(&[kind | (x as u32 + 2) << 8 | (y as u32 + 2) << 20]);
     xpui_dessen::run(backend, App::new(HoldOnly { holds: 0 }));
     testing::take_ops()
 }
 
+#[cfg(feature = "touch")]
 #[test]
 fn a_long_press_reaches_xpui_as_a_long_press() {
     let _guard = testing::lock();
@@ -394,6 +433,7 @@ fn a_long_press_reaches_xpui_as_a_long_press() {
     assert!(!shows(&ops, "Holds 1"), "a tap is not a long press");
 }
 
+#[cfg(feature = "touch")]
 #[test]
 fn a_long_press_where_nothing_holds_is_a_tap() {
     let _guard = testing::lock();
@@ -401,7 +441,7 @@ fn a_long_press_where_nothing_holds_is_a_tap() {
     xpui_dessen::run(backend, settings());
     let label = texts(&testing::take_ops())
         .into_iter()
-        .find(|(_, _, s)| s == "Sleep after");
+        .find(|(_, _, words)| words == "Sleep after");
     let (x, y, _) = label.expect("the row is painted");
 
     testing::events(&[DSN_EV_LONG_PRESS as u32 | (x as u32 + 2) << 8 | (y as u32 + 2) << 20]);
@@ -489,14 +529,14 @@ fn a_sideways_key_is_left_or_right_and_turns_the_pair_on() {
     let installed = install(PORTRAIT);
     let backend = testing::installed(installed);
     let button = |event: u32| xpui_dessen::input::frames(event).0[0].button;
-    assert_eq!(button(DSN_EV_PREV as u32), Some(Button::Up));
+    assert_eq!(button(DSN_EV_PREV as u32), Some(Key::Up));
     assert_eq!(
         button(DSN_EV_NEXT as u32 | DSN_EV_SIDEWAYS),
-        Some(Button::Right)
+        Some(Key::Right)
     );
     assert_eq!(
         button(DSN_EV_PREV as u32 | DSN_EV_SIDEWAYS),
-        Some(Button::Left)
+        Some(Key::Left)
     );
 
     assert!(!backend.has_left_right_keys(), "unknown until one arrives");

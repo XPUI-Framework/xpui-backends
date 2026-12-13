@@ -78,6 +78,10 @@ pub enum Op
 
 `dsn_bitmap`: x, y, width, height, the bytes passed, format, colour.
 
+#### `xpui_dessen::testing::Op::Image`
+
+`dsn_image_draw`: the path, x, y, the box's width and height, flags.
+
 #### `xpui_dessen::testing::Op::Refresh`
 
 `dsn_refresh`.
@@ -172,6 +176,10 @@ What `dsn_book_progress` answers for every book; negative is unknown.
 #### `xpui_dessen::testing::Board::cover`
 
 What `dsn_book_cover` writes: `{u16 width, u16 height}` then the bits; empty is no cover.
+
+#### `xpui_dessen::testing::Board::image`
+
+The size `dsn_image_draw` answers it drew any file at, width and height; `None` is no file.
 
 #### `xpui_dessen::testing::Board::clock`
 

@@ -2,7 +2,7 @@
 //! covers, the clock and battery, and a splash shown while the app builds.
 
 use xpui::testing::Node;
-use xpui::{App, ClockFormat, Element, Point, Screen, Size, Text};
+use xpui::{App, ClockFormat, Point, Screen, Size, Text, View};
 use xpui_dessen::testing::{self, Board, Op};
 use xpui_dessen::{Device, library, status};
 
@@ -31,7 +31,7 @@ fn the_shelf_reads_books_and_skips_records_without_a_path() {
     let books = library::shelf(0, 4).expect("two books");
     let titles: Vec<_> = books
         .iter()
-        .map(|b| (b.title.as_str(), b.author.as_str()))
+        .map(|book| (book.title.as_str(), book.author.as_str()))
         .collect();
     assert_eq!(titles, [("Dune", "Herbert"), ("Emma", "")]);
     assert_eq!(books[0].percent, Some(42));
@@ -65,16 +65,16 @@ fn a_cover_is_cut_to_its_rows_and_drawn_as_the_board_sent_it() {
     testing::take_ops();
     image.render(Point::new(5, 6));
     let drawn = testing::take_ops().into_iter().find_map(|op| match op {
-        Op::Bitmap(x, y, w, h, bytes, ..) => Some((x, y, w, h, bytes)),
+        Op::Bitmap(x, y, width, height, bytes, ..) => Some((x, y, width, height, bytes)),
         _ => None,
     });
-    let (x, y, w, h, bytes) = drawn.expect("drawn as a bitmap");
-    assert_eq!((x, y, w, h), (5, 6, 6, 8));
+    let (x, y, width, height, bytes) = drawn.expect("drawn as a bitmap");
+    assert_eq!((x, y, width, height), (5, 6, 6, 8));
     assert_eq!(bytes.len(), 8, "cut to its rows");
     // dessen's set bit is ink, xpui's clear bit, and the mask format is xpui's.
     assert_eq!(
         bytes,
-        bits.map(|b| !b),
+        bits.map(|byte| !byte),
         "the board's pixels, in xpui's polarity"
     );
 
@@ -85,6 +85,21 @@ fn a_cover_is_cut_to_its_rows_and_drawn_as_the_board_sent_it() {
     });
     assert!(library::cover("/a.epub", 8, 4096).is_none());
     on(Board::default());
+    assert!(library::cover("/a.epub", 8, 4096).is_none());
+
+    // A size of nothing, or wider than 3:4, which the buffer has no room
+    // for: no cover either, rather than a picture cut short.
+    on(Board {
+        cover: vec![0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ..Board::default()
+    });
+    assert!(library::cover("/a.epub", 8, 4096).is_none());
+    let mut wide = vec![16, 0, 8, 0];
+    wide.extend_from_slice(&[0; 16]);
+    on(Board {
+        cover: wide,
+        ..Board::default()
+    });
     assert!(library::cover("/a.epub", 8, 4096).is_none());
 }
 
@@ -100,18 +115,18 @@ fn the_status_line_says_what_the_board_knows() {
     assert_eq!(status::clock(), Some((13, 5)));
     assert_eq!(status::battery(), Some(87));
     assert_eq!(
-        status::status::<()>(ClockFormat::TwelveHour)
+        status::status(ClockFormat::TwelveHour)
             .middle("p. 4")
             .text(),
         "1:05 PM  p. 4  87%"
     );
     assert_eq!(
-        status::status::<()>(ClockFormat::TwentyFourHour).text(),
+        status::status(ClockFormat::TwentyFourHour).text(),
         "13:05  87%",
         "the reader's choice, passed through"
     );
     on(Board::default());
-    assert_eq!(status::status::<()>(ClockFormat::TwelveHour).text(), "");
+    assert_eq!(status::status(ClockFormat::TwelveHour).text(), "");
 }
 
 #[test]
@@ -119,7 +134,7 @@ fn run_paints_a_splash_then_the_screen_it_built() {
     struct Puzzle;
     impl Screen for Puzzle {
         type Message = ();
-        fn body(&self) -> impl Element<()> {
+        fn body(&self) -> impl View<()> {
             Text::new("Puzzle")
         }
         fn update(&mut self, _: ()) {}
@@ -141,7 +156,7 @@ fn run_paints_a_splash_then_the_screen_it_built() {
         .iter()
         .enumerate()
         .filter(|(_, op)| **op == Op::Refresh)
-        .map(|(i, _)| i)
+        .map(|(index, _)| index)
         .collect();
     assert!(
         at("Making a puzzle") < refreshes[0],

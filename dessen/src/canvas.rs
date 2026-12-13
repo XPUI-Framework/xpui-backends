@@ -12,7 +12,7 @@ use xpui::{Point, Rect, Size};
 use crate::Backend;
 use crate::calls::{
     dsn_bitmap, dsn_clear, dsn_fill, dsn_fill_round, dsn_line, dsn_line_height, dsn_measure_text,
-    dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
+    dsn_refresh, dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
 };
 
 /// The dessen font a [`FontId`] stands for.
@@ -35,12 +35,13 @@ fn text_flags(style: FontStyle) -> i32 {
 }
 
 /// The dessen paint for an ink. Grey is FreeInkUI's light dither, the one
-/// `fill_rect_dither` uses for `light`.
+/// `fill_rect_dither` uses for `light`, and so is light grey: dessen's
+/// light grey is CrossPoint's `LightGray` already.
 fn paint(ink: Ink) -> i32 {
     match ink {
         Ink::Black => DSN_BLACK,
         Ink::White => DSN_WHITE,
-        Ink::Grey => DSN_LIGHT_GRAY,
+        Ink::Grey | Ink::LightGrey => DSN_LIGHT_GRAY,
     }
 }
 
@@ -52,6 +53,7 @@ fn rounded(rect: Rect, shape: Shape) -> (Rect, i32) {
 }
 
 /// A text call: one line, top-left at `origin`, in dessen's flags.
+#[inline(never)]
 fn text(origin: Point, text: &str, font: FontId, flags: i32) {
     // Top-left, as dessen's text box is: no baseline to convert. Width and
     // height 0 ask for the rest of the line and one line's height.
@@ -68,6 +70,7 @@ fn text(origin: Point, text: &str, font: FontId, flags: i32) {
     );
 }
 
+#[inline(never)]
 fn fill(rect: Rect, color: i32) {
     dsn_fill(
         rect.origin.x,
@@ -78,6 +81,10 @@ fn fill(rect: Rect, color: i32) {
     );
 }
 
+/// The most a report for `dsn_describe` takes, in bytes: `DSN_DESCRIBE_MAX`.
+#[cfg(feature = "inspect")]
+pub(crate) const REPORT_MAX: usize = 512;
+
 /// A report for `dsn_describe`: "kind\nlabel\nkey=value...", at most
 /// `DSN_DESCRIBE_MAX` bytes. A label's or value's line breaks and other control
 /// bytes become spaces (a report is lines), and each is cut, on a character
@@ -85,7 +92,7 @@ fn fill(rect: Rect, color: i32) {
 /// out, and a report whose kind and label alone do not fit is not sent.
 #[cfg(feature = "inspect")]
 pub(crate) fn report<'a>(
-    buf: &'a mut [u8; 512],
+    buf: &'a mut [u8; REPORT_MAX],
     kind: &str,
     label: &str,
     props: &[(&str, &str)],
@@ -100,8 +107,12 @@ pub(crate) fn report<'a>(
         if *at + bytes.len() > buf.len() {
             return false;
         }
-        for (slot, &b) in buf[*at..].iter_mut().zip(bytes) {
-            *slot = if b < 0x20 || b == 0x7f { b' ' } else { b };
+        for (slot, &byte) in buf[*at..].iter_mut().zip(bytes) {
+            *slot = if byte < 0x20 || byte == 0x7f {
+                b' '
+            } else {
+                byte
+            };
         }
         *at += bytes.len();
         true
@@ -138,10 +149,10 @@ pub(crate) fn report<'a>(
 impl Surface for Backend {
     #[cfg(feature = "inspect")]
     fn describe(&self, kind: &str, rect: Rect, label: &str, props: &[(&str, &str)]) {
-        let mut buf = [0u8; 512];
+        let mut buf = self.report.borrow_mut();
         if let Some(bytes) = report(&mut buf, kind, label, props) {
-            let (o, s) = (rect.origin, rect.size);
-            crate::calls::dsn_describe(o.x, o.y, s.width, s.height, bytes);
+            let (origin, size) = (rect.origin, rect.size);
+            crate::calls::dsn_describe(origin.x, origin.y, size.width, size.height, bytes);
         }
     }
 
@@ -197,11 +208,11 @@ impl Surface for Backend {
         // width lifts the clip. A refused clip leaves drawing unclipped, which
         // is all a target without clipping could do anyway.
         let _ = match rect {
-            Some(r) => dsn_set_clip(
-                r.origin.x,
-                r.origin.y,
-                r.size.width.max(0),
-                r.size.height.max(0),
+            Some(clip) => dsn_set_clip(
+                clip.origin.x,
+                clip.origin.y,
+                clip.size.width.max(0),
+                clip.size.height.max(0),
             ),
             None => dsn_set_clip(0, 0, -1, -1),
         };
@@ -218,15 +229,15 @@ impl Surface for Backend {
         // `xpui`'s bit 0 is ink, which is dessen's mask format: drawn straight
         // from the app's bytes, with no copy. Only ink is painted, as with
         // every dessen bitmap.
-        let (w, h) = (size.width, size.height);
+        let (width, height) = (size.width, size.height);
         dsn_bitmap(
             origin.x,
             origin.y,
-            w,
-            h,
+            width,
+            height,
             data,
-            w,
-            h,
+            width,
+            height,
             DSN_BITMAP_MASK,
             DSN_BITMAP_CENTER,
             DSN_BLACK,
@@ -274,6 +285,12 @@ impl Surface for Backend {
         };
         self::text(origin, text, font, text_flags(style) | inverted);
     }
+
+    // A popup shown before `update` blocks: on the panel now, not after the
+    // frame, when `run` refreshes.
+    fn refresh(&self) {
+        dsn_refresh();
+    }
 }
 
 impl TextMetrics for Backend {
@@ -286,6 +303,7 @@ impl TextMetrics for Backend {
         FontId(font + 1)
     }
 
+    #[inline(never)]
     fn text_width(&self, font: FontId, text: &str, style: FontStyle) -> i32 {
         // Measured by the firmware's own renderer, the one that paints it.
         let packed = dsn_measure_text(text.as_bytes(), dessen_font(font), text_flags(style));

@@ -52,6 +52,7 @@ long press, which becomes three held frames and a lift; see the `input` module.
 | Dessen event | `xpui` sees |
 |---|---|
 | `CONFIRM`, `BACK` | `Confirm`, `Back` pressed and released |
+| `CONFIRM` with `DSN_EV_HELD` | `Confirm` pressed and released, `long_pressed(Key::Confirm)` true: the focused control's long press |
 | `PREV`, `NEXT` | `Up`, `Down` |
 | `PREV`, `NEXT` with `DSN_EV_SIDEWAYS` | `Left`, `Right` |
 | `TAP` | a tap and a release at its point |
@@ -69,3 +70,4 @@ backend's own clock, moved only by events, so a hold is timed in event time.
 |---|---|---|
 | CrossPoint's renderer dithers in `Replace` mode | `scrim` hides what is behind it instead of dimming it | FreeInkUI's GfxRenderer adapter passing `PreserveInk` for a dithered fill |
 | A firmware that does not mark sideways keys | Left and Right arrive as Up and Down | the firmware calling `FreeInkHost::markSideways` |
+| No double press from the keys | `double_pressed` is always false, so `.on_double_press` acts as `.on_tap` | a dessen event for a double Confirm from the firmware's double-click detection |

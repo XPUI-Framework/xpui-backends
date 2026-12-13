@@ -48,6 +48,7 @@ art goes on a `Canvas`, with the `Pen` it is handed.
 **Example — a backend for a device described by hand, in a test**
 
 ```rust
+use xpui::host::InputSource;
 use xpui_dessen::{Device, testing};
 
 let touch_only = Device {
@@ -58,17 +59,7 @@ let touch_only = Device {
     hint_height: 0,
 };
 let backend = testing::backend(touch_only);
-assert_eq!(backend.device(), touch_only);
-```
-
-### Reading it back
-
-#### `xpui_dessen::Backend::device`
-
-The device this backend was built for.
-
-```text
-pub fn device(&self) -> Device
+assert!(backend.has_touchscreen() && !backend.has_keys());
 ```
 
 ## `xpui_dessen::Device`
@@ -186,30 +177,42 @@ pub fn run(installed: Installed, app: App) -> i32
 ```
 
 Paints the first frame, then for each dessen event feeds its frames and
-refreshes the panel when anything repainted. A frame that reached the panel is
-followed by a quiet one, and so on while they repaint: a screen can show
-"Connecting" from `update` and make the call that blocks from `tick`, which
-dessen would otherwise not run until the next event. Back on the root screen
-finishes it, which is how a dessen app is expected to quit.
+refreshes the panel when anything repainted. An event, and a frame that reached
+the panel, are followed by a quiet frame, and so on while they repaint: a
+screen can show "Connecting" from `update` and make the call that blocks from
+`tick`, which dessen would otherwise not run until the next event, and a screen
+following a download from `tick` can let an event's own frame act on it first.
+Back on the root screen finishes it, which is how a dessen app is expected to
+quit.
 
 **A frame runs when an event arrives, and after one that repainted.**
 `dsn_wait_event` blocks, and dessen has no timer event, so `Screen::tick` is
-called once per event (a key, a tap, each step of a hold) and once after each
-frame that reached the panel, never on a clock: a reply that arrives on its
-own is noticed at the next input. `dsn_refresh` hands the frame to the firmware
-before the app runs on, so what it shows is on the panel before the next frame
-blocks.
+called once per event (a key, a tap, each step of a hold), once after each
+event, and once after each frame that reached the panel, never on a clock: a
+reply that arrives on its own is noticed at the next input. Each frame that
+repainted is handed to the firmware before the app runs on, so what it shows is
+on the panel before the next frame blocks.
+
+**Work that blocks shows its progress through XPUI, never by drawing.** Work
+made of calls that each block is the screen's state, one step a frame: `update`
+moves to the next step and returns, the frame shows its words, and the quiet
+frame after it calls `tick`, which hands that step's message to `update` to
+make the one call. The `xpui-components` skill's `waiting-and-lists.md` has the
+example, compiled. One call that reports how it goes in words puts up a
+`Popup` with `show()` and says each step with `ShownPopup::message`; one with a
+percentage, `ShownPopup::progress`. An app has no call that draws or refreshes
+the panel itself.
 
 **Example — the app ends when Back leaves its only screen**
 
 ```rust
-use xpui::{App, Element, NavigationScreen, Screen, Text, vstack};
+use xpui::{App, NavigationScreen, Screen, Text, View, vstack};
 use xpui_dessen::testing;
 
 struct Hello;
 impl Screen for Hello {
     type Message = ();
-    fn body(&self) -> impl Element<()> {
+    fn body(&self) -> impl View<()> {
         NavigationScreen::new(vstack![0; Text::new("Hello")])
     }
     fn update(&mut self, _message: ()) {}

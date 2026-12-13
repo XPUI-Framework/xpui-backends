@@ -1,13 +1,16 @@
-//! The reader's books: the recents shelf, and covers as [`xpui::Image`]s.
+//! The reader's books: the recents shelf, covers as [`xpui::Image`]s, and
+//! pictures from the card.
 
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use dessen::{DSN_SHELF_PAGE_MAX, DSN_SHELF_RECORD_MAX};
-use xpui::Image;
+use dessen::{DSN_IMAGE_BOX_MAX, DSN_IMAGE_CENTER, DSN_SHELF_PAGE_MAX, DSN_SHELF_RECORD_MAX};
+use xpui::{Image, Pen, Rect};
 
-use crate::calls::{dsn_book_cover, dsn_book_progress, dsn_recent_shelf, dsn_recents};
+use crate::calls::{
+    dsn_book_cover, dsn_book_progress, dsn_image_draw, dsn_recent_shelf, dsn_recents,
+};
 
 /// One book on the shelf.
 pub struct Book {
@@ -111,4 +114,26 @@ pub fn cover(path: &str, height: i32, max: usize) -> Option<Image> {
     }
     data.shrink_to_fit();
     Some(Image::owned(data, width, height))
+}
+
+/// Draws the JPEG or PNG at `path` on the card into `area`, while a
+/// [`Canvas`](xpui::Canvas) draws.
+///
+/// Only a canvas's drawing has a `pen` to pass. The picture is fitted to
+/// `area` keeping its shape, centred, dithered to one bit, its white painted
+/// white, and cut to the canvas as the pen's own drawing is.
+///
+/// The board decodes it into its own memory, never the app's, and keeps the
+/// last picture it drew, so drawing the same one again is cheap: show one
+/// picture a screen. `false` when there is no such file, it is not an image
+/// the board reads, `area` is empty or past `DSN_IMAGE_BOX_MAX`, or the board
+/// has no memory for it just then: draw something in its place.
+pub fn draw_image(pen: &Pen, path: &[u8], area: Rect) -> bool {
+    let _ = pen;
+    let fits = 1..=DSN_IMAGE_BOX_MAX;
+    if !fits.contains(&area.width()) || !fits.contains(&area.height()) {
+        return false;
+    }
+    let (x, y) = (area.x(), area.y());
+    dsn_image_draw(path, x, y, area.width(), area.height(), DSN_IMAGE_CENTER) >= 0
 }
