@@ -69,7 +69,7 @@ the pixels with [`with_display`](#xpui_egbackendwith_display) or
 **Example — a frame, driven by hand**
 
 ```rust
-use xpui::{App, Button, Element, NavigationScreen, Screen, Text};
+use xpui::{App, Key, NavigationScreen, Screen, Text, View};
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer;
 
@@ -78,7 +78,7 @@ struct Hello;
 impl Screen for Hello {
     type Message = ();
 
-    fn body(&self) -> impl Element<()> {
+    fn body(&self) -> impl View<()> {
         NavigationScreen::new(Text::new("Hello"))
     }
 
@@ -91,7 +91,7 @@ unsafe { xpui::host::install(backend) };
 
 let mut app = App::new(Hello);
 backend.begin_frame(0);
-backend.press(Button::Down); // from wherever input comes from
+backend.press(Key::Down); // from wherever input comes from
 app.tick();
 if app.render_if_dirty() {
     backend.clear_dirty();
@@ -349,7 +349,7 @@ the next [`begin_frame`](#xpui_egbackendbegin_frame).
 Reports `button` as pressed this frame.
 
 ```text
-pub fn press(&self, button: Button)
+pub fn press(&self, button: Key)
 ```
 
 #### `xpui_eg::Backend::release`
@@ -357,7 +357,7 @@ pub fn press(&self, button: Button)
 Reports `button` as released this frame.
 
 ```text
-pub fn release(&self, button: Button)
+pub fn release(&self, button: Key)
 ```
 
 #### `xpui_eg::Backend::tap`
@@ -472,22 +472,22 @@ setting.
 
 ```rust
 use xpui::host::InputSource;
-use xpui::{Button, Point, SwipeDir};
+use xpui::{Key, Point, SwipeDir};
 use xpui_eg::{Backend, Palette};
 use xpui_screenshot::Framebuffer;
 
 let backend = Backend::new(Framebuffer::new(480, 800), Palette::INK_IS_ON);
 backend.begin_frame(16);
 backend.input(|state| {
-    state.press(Button::Confirm);
+    state.press(Key::Confirm);
     state.touch_down(Point::new(40, 120));
     state.swipe(SwipeDir::Up);
 });
-assert!(backend.was_pressed(Button::Confirm));
+assert!(backend.was_pressed(Key::Confirm));
 
 backend.begin_frame(32);
-assert!(!backend.was_pressed(Button::Confirm), "an edge lasts one frame");
-assert!(backend.is_pressed(Button::Confirm), "the held state survives");
+assert!(!backend.was_pressed(Key::Confirm), "an edge lasts one frame");
+assert!(backend.is_pressed(Key::Confirm), "the held state survives");
 ```
 
 ### Starting a frame
@@ -510,7 +510,7 @@ down". [`Backend::begin_frame`](#xpui_egbackendbegin_frame) calls it.
 A button went down: reports both the edge and the held state.
 
 ```text
-pub fn press(&mut self, button: Button)
+pub fn press(&mut self, button: Key)
 ```
 
 #### `xpui_eg::InputState::release`
@@ -518,7 +518,7 @@ pub fn press(&mut self, button: Button)
 A button came up.
 
 ```text
-pub fn release(&mut self, button: Button)
+pub fn release(&mut self, button: Key)
 ```
 
 ### Touch

@@ -1,6 +1,6 @@
 //! The one place this backend's shared state is reached through.
 //!
-//! `xpui::host::Host` requires `Sync`: `loop_` and `render` may run on
+//! `xpui::host::Host` requires `Sync`: `run_loop` and `render` may run on
 //! different tasks. This state sits behind interior mutability, so something
 //! has to make the claim, and the `critical-section` feature chooses how: on,
 //! this is a `critical_section::Mutex<RefCell<T>>` and `Backend` is `Sync` by

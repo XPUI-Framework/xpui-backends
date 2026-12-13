@@ -17,7 +17,7 @@ xpui-embedded-graphics = { git = "https://github.com/XPUI-Framework/xpui-backend
 # use embedded_graphics::pixelcolor::BinaryColor;
 # use embedded_graphics::prelude::*;
 # use embedded_graphics::primitives::Rectangle;
-# use xpui::{App, Button, Element, Screen, Text};
+# use xpui::{App, Key, Screen, Text, View};
 # use xpui_eg::{Backend, Palette};
 # /// Whatever driver you already have: a panel, an OLED, a colour TFT.
 # struct MyPanel;
@@ -35,7 +35,7 @@ xpui-embedded-graphics = { git = "https://github.com/XPUI-Framework/xpui-backend
 # impl MainMenu { fn new() -> Self { MainMenu } }
 # impl Screen for MainMenu {
 #     type Message = ();
-#     fn body(&self) -> impl Element<()> { Text::new("Main menu") }
+#     fn body(&self) -> impl View<()> { Text::new("Main menu") }
 #     fn update(&mut self, _message: ()) {}
 # }
 # fn millis_since_boot() -> u32 { 0 }
@@ -46,7 +46,7 @@ unsafe { xpui::host::install(backend) };
 let mut app = App::new(MainMenu::new());
 while app.is_running() {
     backend.begin_frame(millis_since_boot());
-    backend.press(Button::Down);        // from wherever your input comes from
+    backend.press(Key::Down);        // from wherever your input comes from
     app.tick();
     if app.render_if_dirty() {
         backend.clear_dirty();

@@ -11,9 +11,9 @@
 //! What `begin_frame` leaves alone is the held set, the finger's position
 //! until it lifts, and `swipe_moves_selection`, which is a setting.
 
-use xpui::{Button, Point, SwipeDir};
+use xpui::{Key, Point, SwipeDir};
 
-/// How many buttons [`Button`] has, so the held-set is a fixed array rather
+/// How many buttons [`Key`] has, so the held-set is a fixed array rather
 /// than an allocation.
 ///
 /// A hand-maintained duplicate of the enum's variant count, which is exactly
@@ -22,10 +22,10 @@ use xpui::{Button, Point, SwipeDir};
 /// out-of-bounds panic on the first press.
 const BUTTONS: usize = 16;
 
-fn index(button: Button) -> usize {
+fn index(button: Key) -> usize {
     debug_assert!(
         (button as usize) < BUTTONS,
-        "xpui gained a Button variant; raise BUTTONS to match"
+        "xpui gained a Key variant; raise BUTTONS to match"
     );
     (button as usize).min(BUTTONS - 1)
 }
@@ -65,13 +65,13 @@ impl InputState {
     }
 
     /// A button went down: reports both the edge and the held state.
-    pub fn press(&mut self, button: Button) {
+    pub fn press(&mut self, button: Key) {
         self.pressed[index(button)] = true;
         self.held[index(button)] = true;
     }
 
     /// A button came up.
-    pub fn release(&mut self, button: Button) {
+    pub fn release(&mut self, button: Key) {
         self.released[index(button)] = true;
         self.held[index(button)] = false;
     }
@@ -111,15 +111,15 @@ impl InputState {
 
     // -- what the framework reads ------------------------------------------
 
-    pub(crate) fn was_pressed(&self, button: Button) -> bool {
+    pub(crate) fn was_pressed(&self, button: Key) -> bool {
         self.pressed[index(button)]
     }
 
-    pub(crate) fn is_pressed(&self, button: Button) -> bool {
+    pub(crate) fn is_pressed(&self, button: Key) -> bool {
         self.held[index(button)]
     }
 
-    pub(crate) fn was_released(&self, button: Button) -> bool {
+    pub(crate) fn was_released(&self, button: Key) -> bool {
         self.released[index(button)]
     }
 

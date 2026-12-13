@@ -5,7 +5,7 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use embedded_graphics::prelude::*;
 use xpui::host::KeyRow;
-use xpui::{Button, Point, Rect, Size, SwipeDir};
+use xpui::{Key, Point, Rect, Size, SwipeDir};
 use xpui_chrome::{Labels, Metrics};
 
 use crate::fonts::{Family, Fonts};
@@ -279,12 +279,12 @@ impl<D: DrawTarget> Backend<D> {
     }
 
     /// Reports `button` as pressed this frame.
-    pub fn press(&self, button: Button) {
+    pub fn press(&self, button: Key) {
         self.input(|state| state.press(button));
     }
 
     /// Reports `button` as released this frame.
-    pub fn release(&self, button: Button) {
+    pub fn release(&self, button: Key) {
         self.input(|state| state.release(button));
     }
 

@@ -44,14 +44,14 @@ Everything Latin-1 is there; nothing above it is.
 buffer between your event source and the framework:
 
 ```rust
-# use xpui::{Button, Point};
+# use xpui::{Key, Point};
 # use xpui_eg::{Backend, Palette};
 # use xpui_screenshot::Framebuffer;
 # let backend = Backend::new(Framebuffer::new(480, 800), Palette::INK_IS_ON);
 # let (millis, x, y) = (0, 40, 120);
 # let at = Point::new(x, y);
 backend.begin_frame(millis);        // clears one-frame edges, sets the clock
-backend.press(Button::Confirm);     // an edge: true for exactly this frame
+backend.press(Key::Confirm);     // an edge: true for exactly this frame
 backend.tap(Point::new(x, y));
 backend.input(|state| state.touch_down(at));   // everything else
 ```

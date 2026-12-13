@@ -1,9 +1,11 @@
-//! Shapes, wide lines and triangles on a `DrawTarget`, in any of the three inks.
+//! Shapes, wide lines and triangles on a `DrawTarget`, in any of the four inks.
 //!
 //! embedded-graphics draws each primitive natively. Grey has no colour of its
 //! own on a 1-bit panel, so a grey shape is the same primitive's points painted
 //! by parity: ink on one checkerboard, background on the other, which is what
-//! `fill_rect_dither` paints for a rectangle.
+//! `fill_rect_dither` paints for a rectangle. Light grey is CrossPoint's
+//! `LightGray`: ink on the even columns of the even rows only, a quarter of
+//! the points, so black words stay legible over it.
 
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{
@@ -36,18 +38,28 @@ fn outline(rect: Rect, shape: Shape, by: i32) -> RoundedRectangle {
     )
 }
 
-/// Whether `point` takes ink in a grey fill: parity 1, the one
-/// `fill_rect_dither(rect, true)` inks.
-fn grey_inks(point: EgPoint) -> bool {
-    (point.x as u32).wrapping_add(point.y as u32) % 2 == 1
+/// Whether `point` takes ink in a fill of `ink`, one of the greys: parity
+/// 1 for grey, the one `fill_rect_dither(rect, true)` inks; even columns of
+/// even rows for light grey.
+fn grey_inks(point: EgPoint, ink: Ink) -> bool {
+    let (x, y) = (point.x as u32, point.y as u32);
+    match ink {
+        Ink::LightGrey => x % 2 == 0 && y % 2 == 0,
+        _ => x.wrapping_add(y) % 2 == 1,
+    }
+}
+
+/// Whether `ink` is one of the greys, drawn as a pattern.
+fn is_grey(ink: Ink) -> bool {
+    matches!(ink, Ink::Grey | Ink::LightGrey)
 }
 
 impl<D: DrawTarget> Backend<D> {
-    /// The colour a solid ink paints with; grey has none.
+    /// The colour a solid ink paints with; the greys have none.
     fn solid(&self, ink: Ink) -> D::Color {
         match ink {
             Ink::White => self.palette.background,
-            Ink::Black | Ink::Grey => self.palette.ink,
+            Ink::Black | Ink::Grey | Ink::LightGrey => self.palette.ink,
         }
     }
 
@@ -63,8 +75,15 @@ impl<D: DrawTarget> Backend<D> {
         });
     }
 
-    /// Paints the points `inside` picks from `bounds` in the grey checkerboard.
-    fn grey(&self, bounds: Rect, inside: impl Fn(EgPoint) -> bool) {
+    /// Paints the points `inside` picks from `bounds` in the pattern of
+    /// `pattern`, one of the greys. Light grey one pixel thin is grey: it
+    /// inks even rows and columns only, so on an odd one it would draw
+    /// nothing, as dessen's would.
+    fn grey(&self, bounds: Rect, pattern: Ink, inside: impl Fn(EgPoint) -> bool) {
+        let pattern = match bounds.width() <= 1 || bounds.height() <= 1 {
+            true => Ink::Grey,
+            false => pattern,
+        };
         let (ink, paper) = (self.palette.ink, self.palette.background);
         self.frame.with(|frame| {
             if !self.intersects_clip(frame, bounds) {
@@ -73,7 +92,10 @@ impl<D: DrawTarget> Backend<D> {
             let pixels = to_eg_rect(bounds)
                 .points()
                 .filter(|point| inside(*point))
-                .map(|point| Pixel(point, if grey_inks(point) { ink } else { paper }));
+                .map(|point| {
+                    let inked = grey_inks(point, pattern);
+                    Pixel(point, if inked { ink } else { paper })
+                });
             with_clip!(frame, |target| target.draw_iter(pixels));
         });
     }
@@ -81,9 +103,9 @@ impl<D: DrawTarget> Backend<D> {
     /// Fills or strokes `shape`: a stroke of `None` fills it.
     pub(crate) fn paint_shape(&self, rect: Rect, shape: Shape, stroke: Option<i32>, ink: Ink) {
         let outer = outline(rect, shape, 0);
-        if ink == Ink::Grey {
+        if is_grey(ink) {
             let inner = stroke.map(|width| outline(rect, shape, width.max(1)));
-            return self.grey(rect, |point| {
+            return self.grey(rect, ink, |point| {
                 outer.contains(point) && !inner.is_some_and(|inner| inner.contains(point))
             });
         }
@@ -109,19 +131,20 @@ impl<D: DrawTarget> Backend<D> {
             (from.y - to.y).abs() + 2 * width,
         );
         let style = PrimitiveStyle::with_stroke(self.solid(ink), width as u32);
-        if ink != Ink::Grey {
+        if !is_grey(ink) {
             return self.draw_styled(&line, style, bounds);
         }
-        // The line's own pixels, each in the checkerboard's ink or paper.
+        // The line's own pixels, each in the pattern's ink or paper: a
+        // hairline's in grey's, which every row and column takes.
         let (on, paper) = (self.palette.ink, self.palette.background);
+        let pattern = if width == 1 { Ink::Grey } else { ink };
         self.frame.with(|frame| {
             if !self.intersects_clip(frame, bounds) {
                 return;
             }
-            let pixels = line
-                .into_styled(style)
-                .pixels()
-                .map(|Pixel(point, _)| Pixel(point, if grey_inks(point) { on } else { paper }));
+            let pixels = line.into_styled(style).pixels().map(|Pixel(point, _)| {
+                Pixel(point, if grey_inks(point, pattern) { on } else { paper })
+            });
             with_clip!(frame, |target| target.draw_iter(pixels));
         });
     }
@@ -138,8 +161,8 @@ impl<D: DrawTarget> Backend<D> {
             a.x.max(b.x).max(c.x) - left + 1,
             a.y.max(b.y).max(c.y) - top + 1,
         );
-        if ink == Ink::Grey {
-            return self.grey(bounds, |point| triangle.contains(point));
+        if is_grey(ink) {
+            return self.grey(bounds, ink, |point| triangle.contains(point));
         }
         let style = PrimitiveStyle::with_fill(self.solid(ink));
         self.draw_styled(&triangle, style, bounds);

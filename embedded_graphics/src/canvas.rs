@@ -239,7 +239,7 @@ impl<D: DrawTarget> Surface for Backend<D> {
     fn draw_text_ink(&self, origin: Point, text: &str, font: FontId, style: FontStyle, ink: Ink) {
         let colour = match ink {
             Ink::White => self.palette.background,
-            Ink::Black | Ink::Grey => self.palette.ink,
+            Ink::Black | Ink::Grey | Ink::LightGrey => self.palette.ink,
         };
         self.text(origin, text, font, style, colour);
     }
