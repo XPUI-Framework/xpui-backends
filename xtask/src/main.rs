@@ -118,8 +118,8 @@ const REFERENCE: Option<reference::Reference> = Some(reference::Reference {
 
 /// Bare-metal targets the backends are linted for, whether each is required,
 /// and which backends each compiles. `xpui-dessen` runs only on the dessen VM,
-/// linted for both of its targets: `riscv32imc`, what an app builds for, and
-/// `riscv32im`, which the VM still runs.
+/// linted for both of its targets: `riscv32im`, what an app builds for and
+/// every VM runs, and `riscv32imc`, which a VM built with `DVM_RVC=1` runs.
 const BARE_METAL: [(&str, bool, &[&str]); 4] = [
     ("riscv32imc-unknown-none-elf", true, &LINT_CRATES),
     ("thumbv6m-none-eabi", false, &LINT_CRATES),

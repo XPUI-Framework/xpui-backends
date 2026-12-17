@@ -28,6 +28,7 @@ impl Backend {
                 height: 0,
                 has_touch: false,
                 has_buttons: false,
+                has_psram: false,
                 hint_height: 0,
             }),
             metrics: Cell::new(Metrics {
@@ -153,6 +154,7 @@ mod tests {
         height: 800,
         has_touch: false,
         has_buttons: true,
+        has_psram: false,
         hint_height: 40,
     };
 
@@ -166,6 +168,7 @@ mod tests {
                 height: 0,
                 has_touch: false,
                 has_buttons: false,
+                has_psram: false,
                 hint_height: 0,
             }
         );

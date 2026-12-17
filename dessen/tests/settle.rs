@@ -15,6 +15,7 @@ const PORTRAIT: Device = Device {
     height: 800,
     has_touch: true,
     has_buttons: true,
+    has_psram: false,
     hint_height: 0,
 };
 
@@ -140,18 +141,101 @@ fn an_event_that_repainted_nothing_is_followed_by_a_quiet_frame() {
     );
 }
 
-/// A background download's news, an event that is no input, still reaches
-/// the screen's `tick` in a quiet frame: where a screen reads
-/// `dsn_download_status` and moves its bar.
+/// A book's screen that fetches its cover once it is shown, under a popup.
+/// A key selects the book; the next frame opens it, as a tap selects
+/// before it acts.
+struct Book {
+    selected: bool,
+    opened: bool,
+    cover: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Step {
+    Select,
+    Open,
+    Cover,
+}
+
+impl Screen for Book {
+    type Message = Step;
+
+    fn body(&self) -> impl View<Step> {
+        let said = match (self.selected, self.opened, self.cover) {
+            (false, ..) => "Feed",
+            (true, false, _) => "Feed, the book selected",
+            (_, true, false) => "Moby-Dick",
+            (_, true, true) => "Moby-Dick, with its cover",
+        };
+        NavigationScreen::new(Text::new(said))
+    }
+
+    fn update(&mut self, step: Step) {
+        match step {
+            Step::Select => self.selected = true,
+            Step::Open => self.opened = true,
+            // Where the fetch that blocks would be, under its popup.
+            Step::Cover => {
+                let _loading = xpui::Popup::new("Loading Cover").show();
+                self.cover = true;
+            }
+        }
+    }
+
+    fn tick(&self) -> Option<Step> {
+        match (self.selected, self.opened, self.cover) {
+            (true, false, _) => Some(Step::Open),
+            (_, true, false) => Some(Step::Cover),
+            _ => None,
+        }
+    }
+
+    fn on_key(&self, key: Key) -> Option<Step> {
+        (key == Key::Confirm).then_some(Step::Select)
+    }
+}
+
+/// A frame made while settling waits for the next refresh: the screen
+/// opened after the selection, and the popup its first `tick` shows,
+/// reach the panel in one, not two; each costs most of a second on
+/// e-paper. The selection, the event's own frame, is shown first.
 #[test]
-fn a_download_event_reaches_tick() {
+fn a_screen_and_the_popup_that_follows_it_share_one_refresh() {
     let _guard = testing::lock();
     let backend = install(PORTRAIT);
-    testing::events(&[dessen::DSN_EV_DOWNLOAD as u32]);
-    let ticks = std::rc::Rc::default();
-    let app = App::new(Watch {
-        ticks: std::rc::Rc::clone(&ticks),
+    testing::events(&[DSN_EV_CONFIRM as u32]);
+    let app = App::new(Book {
+        selected: false,
+        opened: false,
+        cover: false,
     });
     xpui_dessen::run(backend, app);
-    assert_eq!(ticks.get(), 2, "after the first paint, and after the news");
+
+    let ops = testing::take_ops();
+    let frames: Vec<&[Op]> = ops.split(|op| *op == Op::Refresh).collect();
+    let said: Vec<Vec<&str>> = frames
+        .iter()
+        .map(|frame| {
+            [
+                "Feed",
+                "Feed, the book selected",
+                "Moby-Dick",
+                "Loading Cover",
+                "Moby-Dick, with its cover",
+            ]
+            .into_iter()
+            .filter(|label| shows(frame, label))
+            .collect()
+        })
+        .collect();
+    assert_eq!(
+        said[..4],
+        [
+            vec!["Feed"],
+            vec!["Feed, the book selected"],
+            vec!["Moby-Dick", "Loading Cover"],
+            vec!["Moby-Dick, with its cover"],
+        ],
+        "four refreshes, the screen and its popup in one"
+    );
 }

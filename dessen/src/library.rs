@@ -5,11 +5,11 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use dessen::{DSN_IMAGE_BOX_MAX, DSN_IMAGE_CENTER, DSN_SHELF_PAGE_MAX, DSN_SHELF_RECORD_MAX};
+use dessen::{DSN_SHELF_PAGE_MAX, DSN_SHELF_RECORD_MAX};
 use xpui::{Image, Pen, Rect};
 
 use crate::calls::{
-    dsn_book_cover, dsn_book_progress, dsn_image_draw, dsn_recent_shelf, dsn_recents,
+    dsn_book_cover, dsn_book_progress, dsn_fs_read_at, dsn_recent_shelf, dsn_recents, image_draw,
 };
 
 /// One book on the shelf.
@@ -116,24 +116,39 @@ pub fn cover(path: &str, height: i32, max: usize) -> Option<Image> {
     Some(Image::owned(data, width, height))
 }
 
-/// Draws the JPEG or PNG at `path` on the card into `area`, while a
-/// [`Canvas`](xpui::Canvas) draws.
+/// Draws the 1-bit BMP at `path` on the card, as
+/// [`system::dsn_image_convert`](crate::system) makes one of a JPEG or a
+/// PNG, centred in `area`, while a [`Canvas`](xpui::Canvas) draws.
 ///
-/// Only a canvas's drawing has a `pen` to pass. The picture is fitted to
-/// `area` keeping its shape, centred, dithered to one bit, its white painted
-/// white, and cut to the canvas as the pen's own drawing is.
-///
-/// The board decodes it into its own memory, never the app's, and keeps the
-/// last picture it drew, so drawing the same one again is cheap: show one
-/// picture a screen. `false` when there is no such file, it is not an image
-/// the board reads, `area` is empty or past `DSN_IMAGE_BOX_MAX`, or the board
-/// has no memory for it just then: draw something in its place.
+/// Only a canvas's drawing has a `pen` to pass. The picture is drawn at its
+/// own size, its white painted white, and cut to the canvas as the pen's own
+/// drawing is: one converted at `area`'s height fills it top to bottom, and
+/// one wider than `area` shows its middle. It is read from the card a strip
+/// of rows at a time, through 512 bytes of stack, so the app's heap holds
+/// none of it. `false` when there is no such file, when it is not an
+/// uncompressed 1-bit BMP (dessen's `Error::Format`) or is wider than 4,096
+/// pixels (`Error::TooBig`): draw something in its place.
 pub fn draw_image(pen: &Pen, path: &[u8], area: Rect) -> bool {
     let _ = pen;
-    let fits = 1..=DSN_IMAGE_BOX_MAX;
-    if !fits.contains(&area.width()) || !fits.contains(&area.height()) {
+    let Some((width, height)) = bmp_size(path) else {
         return false;
+    };
+    let x = area.x() + (area.width() - width) / 2;
+    let y = area.y() + (area.height() - height) / 2;
+    image_draw(path, x, y).is_ok()
+}
+
+/// The width and height a BMP's header gives, at 18 and 22: the height
+/// negative for rows top-down. `None` when the file is shorter, or its sizes
+/// are past what `image::draw` takes (4,096 wide, 32,767 tall), so a damaged
+/// header never reaches the centring arithmetic.
+fn bmp_size(path: &[u8]) -> Option<(i32, i32)> {
+    let mut size = [0; 8];
+    if dsn_fs_read_at(path, 18, &mut size) != 8 {
+        return None;
     }
-    let (x, y) = (area.x(), area.y());
-    dsn_image_draw(path, x, y, area.width(), area.height(), DSN_IMAGE_CENTER) >= 0
+    let [w0, w1, w2, w3, h0, h1, h2, h3] = size;
+    let width = i32::from_le_bytes([w0, w1, w2, w3]);
+    let height = i32::from_le_bytes([h0, h1, h2, h3]).checked_abs()?;
+    ((1..=4096).contains(&width) && (1..=32767).contains(&height)).then_some((width, height))
 }

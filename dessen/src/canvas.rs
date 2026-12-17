@@ -12,7 +12,7 @@ use xpui::{Point, Rect, Size};
 use crate::Backend;
 use crate::calls::{
     dsn_bitmap, dsn_clear, dsn_fill, dsn_fill_round, dsn_line, dsn_line_height, dsn_measure_text,
-    dsn_refresh, dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
+    dsn_screen, dsn_set_clip, dsn_stroke, dsn_text_box,
 };
 
 /// The dessen font a [`FontId`] stands for.
@@ -287,9 +287,9 @@ impl Surface for Backend {
     }
 
     // A popup shown before `update` blocks: on the panel now, not after the
-    // frame, when `run` refreshes.
+    // frame, when `run` refreshes, with the frame settling owed it.
     fn refresh(&self) {
-        dsn_refresh();
+        crate::refresh_panel();
     }
 }
 

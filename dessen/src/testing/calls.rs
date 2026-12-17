@@ -3,7 +3,7 @@
 #![allow(clippy::too_many_arguments)]
 use std::string::String;
 
-use dessen::DSN_ERR_IO;
+use dessen::{DSN_ERR_IO, Error};
 
 use super::{Op, glyph_width, line_height, state};
 
@@ -45,22 +45,37 @@ pub(crate) fn dsn_book_cover(_path: &[u8], _height: i32, out: &mut [u8]) -> i32 
     answer(&cover, out)
 }
 
-pub(crate) fn dsn_image_draw(
-    path: &[u8],
-    x: i32,
-    y: i32,
-    max_w: i32,
-    max_h: i32,
-    flags: i32,
-) -> i32 {
+pub(crate) fn dsn_back_button(x: i32, y: i32, width: i32, height: i32) -> i32 {
+    record(Op::BackButton(x, y, width, height));
+    0
+}
+
+/// The board's picture as far as a BMP's header gives its size: the width
+/// at 18 and the height at 22, negative as the converter writes it
+/// (top-down). No picture is no file.
+pub(crate) fn dsn_fs_read_at(_path: &[u8], offset: u32, out: &mut [u8]) -> i32 {
+    let Some((width, height)) = state().board.image else {
+        return DSN_ERR_IO;
+    };
+    let mut head = [0; 26];
+    head[..2].copy_from_slice(b"BM");
+    head[18..22].copy_from_slice(&width.to_le_bytes());
+    head[22..].copy_from_slice(&(-height).to_le_bytes());
+    let from = usize::try_from(offset).map_or(head.len(), |at| at.min(head.len()));
+    answer(&head[from..], out).max(0)
+}
+
+/// dessen's `image::draw`, answering as it does from the board's picture:
+/// no file, no BMP (a width of 0) and one wider than 4,096 pixels.
+pub(crate) fn image_draw(path: &[u8], x: i32, y: i32) -> Result<(), Error> {
     let path = String::from_utf8_lossy(path).into_owned();
-    record(Op::Image(path, x, y, max_w, max_h, flags));
-    let drawn = state()
-        .board
-        .image
-        .as_ref()
-        .map(|(width, height)| width << 16 | height);
-    drawn.unwrap_or(DSN_ERR_IO)
+    record(Op::Image(path, x, y));
+    match state().board.image {
+        None => Err(Error::Io),
+        Some((width, _)) if width <= 0 => Err(Error::Format),
+        Some((width, _)) if width > 4096 => Err(Error::TooBig),
+        Some(_) => Ok(()),
+    }
 }
 
 pub(crate) fn dsn_clock(out: &mut [u8]) -> i32 {

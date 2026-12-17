@@ -1,5 +1,6 @@
-//! A picture from the card drawn by the board while a canvas draws, through
-//! the doubles: the call it makes, and what it answers.
+//! A picture from the card, a 1-bit BMP as dessen's `image_convert` makes
+//! it, drawn while a canvas draws, through the doubles: where it goes, and
+//! what it answers.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -14,28 +15,26 @@ const PORTRAIT: Device = Device {
     height: 800,
     has_touch: true,
     has_buttons: true,
+    has_psram: false,
     hint_height: 0,
 };
 
-/// What `library::draw_image` answered and asked of the board when a
-/// canvas `size` big, drawn at 5, 6 on a board answering `board`, drew the
-/// picture at `path` into `area`, which is relative to the canvas.
-fn drawn(board: Board, size: Size, path: &'static [u8], area: Rect) -> (bool, Vec<Op>) {
+/// What `library::draw_image` answered and drew when a canvas 40 x 60, at
+/// 5, 6, drew the picture at `path` into its bounds, the board's picture
+/// `image` wide and tall.
+fn drawn(image: Option<(i32, i32)>, path: &'static [u8]) -> (bool, Vec<Op>) {
     testing::reset(PORTRAIT);
     xpui_dessen::install();
-    testing::board(board);
+    testing::board(Board {
+        image,
+        ..Board::default()
+    });
     let answer = Rc::new(Cell::new(None));
     let answered = Rc::clone(&answer);
     let canvas = Canvas::new(move |pen: &Pen, bounds: Rect| {
-        let area = Rect::new(
-            bounds.x() + area.x(),
-            bounds.y() + area.y(),
-            area.width(),
-            area.height(),
-        );
-        answered.set(Some(library::draw_image(pen, path, area)));
+        answered.set(Some(library::draw_image(pen, path, bounds)));
     })
-    .sized(move |_| size);
+    .sized(|_| Size::new(40, 60));
     let mut node = xpui::testing::lower::<()>(canvas);
     node.measure(Size::new(480, 800));
     testing::take_ops();
@@ -45,63 +44,42 @@ fn drawn(board: Board, size: Size, path: &'static [u8], area: Rect) -> (bool, Ve
 }
 
 #[test]
-fn a_picture_is_drawn_by_the_board_centred_in_its_box_inside_the_canvas_clip() {
+fn a_picture_is_drawn_at_its_size_centred_in_its_box_inside_the_canvas_clip() {
     let _guard = testing::lock();
-    let board = Board {
-        image: Some((30, 45)),
-        ..Board::default()
-    };
-    let (answer, ops) = drawn(
-        board,
-        Size::new(40, 60),
-        b"/covers/a.jpg",
-        Rect::new(0, 0, 40, 60),
-    );
-    assert!(answer, "the board drew it");
-    // Flags 1: dessen's DSN_IMAGE_CENTER, without DSN_IMAGE_TRANSPARENT (2),
-    // so its white is painted white.
-    let picture = Op::Image("/covers/a.jpg".into(), 5, 6, 40, 60, 1);
+    // As tall as the box and wider, as a cover converted at its height is:
+    // its middle shows, the canvas's clip cutting its sides.
+    let (answer, ops) = drawn(Some((50, 60)), b"/app/cache-cover.bmp");
+    assert!(answer, "drawn");
+    let picture = Op::Image("/app/cache-cover.bmp".into(), 5 + (40 - 50) / 2, 6);
     let at = ops
         .iter()
         .position(|op| *op == picture)
-        .expect("drawn by the board");
-    // The canvas's clip is set before, so the board cuts the picture to it.
+        .expect("drawn from the card");
     assert!(
         ops[..at].contains(&Op::Clip(5, 6, 40, 60)),
         "clipped to the canvas: {ops:?}"
     );
-    // No bits pass through the app: the board draws the file itself.
-    assert!(!ops.iter().any(|op| matches!(op, Op::Bitmap(..))));
+    // A smaller one sits in the middle of the box.
+    let (answer, ops) = drawn(Some((20, 30)), b"/a.bmp");
+    assert!(answer);
+    assert!(ops.contains(&Op::Image("/a.bmp".into(), 5 + 10, 6 + 15)));
 }
 
 #[test]
-fn a_picture_the_board_cannot_draw_answers_false() {
+fn a_picture_that_cannot_be_drawn_answers_false() {
     let _guard = testing::lock();
-    // No such file: the board is asked, and says so.
-    let (answer, ops) = drawn(
-        Board::default(),
-        Size::new(40, 60),
-        b"/none.jpg",
-        Rect::new(0, 0, 40, 60),
-    );
+    // No such file: nothing is asked of the drawing.
+    let (answer, ops) = drawn(None, b"/none.bmp");
     assert!(!answer, "no file, no picture");
-    assert!(ops.iter().any(|op| matches!(op, Op::Image(..))));
-
-    // An empty box, or one past what the board decodes: not asked at all.
-    let board = || Board {
-        image: Some((30, 45)),
-        ..Board::default()
-    };
-    for area in [
-        Rect::new(0, 0, 0, 60),
-        Rect::new(0, 0, 40, -1),
-        Rect::new(0, 0, 40, 4096),
-    ] {
-        let (answer, ops) = drawn(board(), Size::new(40, 60), b"/covers/a.jpg", area);
-        assert!(!answer, "{area:?} is refused");
+    assert!(!ops.iter().any(|op| matches!(op, Op::Image(..))));
+    // A header no BMP has (no width), or one wider than the drawing takes:
+    // refused from the header, before any arithmetic or drawing.
+    for image in [(0, 60), (4097, 60), (i32::MIN, 60), (20, 32768)] {
+        let (answer, ops) = drawn(Some(image), b"/a.bmp");
+        assert!(!answer, "{image:?} is refused");
         assert!(
             !ops.iter().any(|op| matches!(op, Op::Image(..))),
-            "{area:?}"
+            "{image:?}"
         );
     }
 }

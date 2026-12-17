@@ -36,8 +36,11 @@ pub enum Op {
     Text(i32, i32, String, i32, i32),
     /// `dsn_bitmap`: x, y, width, height, the bytes passed, format, colour.
     Bitmap(i32, i32, i32, i32, Vec<u8>, i32, i32),
-    /// `dsn_image_draw`: the path, x, y, the box's width and height, flags.
-    Image(String, i32, i32, i32, i32, i32),
+    /// dessen's `image::draw`: the path, and x, y, where the picture's
+    /// top-left corner goes.
+    Image(String, i32, i32),
+    /// `dsn_back_button`: x, y, width, height; a width of 0 is none.
+    BackButton(i32, i32, i32, i32),
     /// `dsn_refresh`.
     Refresh,
     /// `dsn_set_clip`: x, y, width, height; a negative width lifts the clip.
@@ -56,7 +59,8 @@ struct State {
     board: Board,
 }
 
-/// What the board knows beyond its screen: its books, clock and battery.
+/// What the board knows beyond its screen: its books, pictures, clock and
+/// battery.
 ///
 /// Empty by default, as a board with no books, no clock and no battery
 /// reading answers. Set with [`board`]; [`reset`] empties it again.
@@ -71,8 +75,10 @@ pub struct Board {
     /// What `dsn_book_cover` writes: `{u16 width, u16 height}` then the bits;
     /// empty is no cover.
     pub cover: Vec<u8>,
-    /// The size `dsn_image_draw` answers it drew any file at, width and
-    /// height; `None` is no file.
+    /// The width and height of the 1-bit BMP every path holds, as its
+    /// header gives them to `dsn_fs_read_at` and dessen's `image::draw`
+    /// draws it; `None` is no file. A width of 0 is no BMP, past 4,096 one
+    /// too wide.
     pub image: Option<(i32, i32)>,
     /// The time, hour and minute; `None` is a clock that was never set.
     pub clock: Option<(u8, u8)>,
@@ -104,6 +110,7 @@ static STATE: Mutex<State> = Mutex::new(State {
         height: 800,
         has_touch: true,
         has_buttons: true,
+        has_psram: false,
         hint_height: 0,
     },
     events: Vec::new(),

@@ -25,6 +25,7 @@ extern crate alloc;
 #[cfg(not(xpui_static_host))]
 use alloc::boxed::Box;
 use core::cell::Cell;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use dessen::DSN_FONT_BODY;
 use xpui::App;
@@ -53,6 +54,10 @@ pub struct Device {
     pub has_touch: bool,
     /// Whether buttons arrive.
     pub has_buttons: bool,
+    /// Whether the board has PSRAM, for an app that keeps more when it
+    /// has room (a manifest's `"requires"` keeps out one that cannot run
+    /// without it).
+    pub has_psram: bool,
     /// The height of the band along the bottom where the host draws button
     /// hints, from `dsn_device`; 0 where it shows none (a touch board, a board
     /// without keys, or keys not along the bottom as the screen is turned).
@@ -68,7 +73,7 @@ impl Device {
     pub fn read() -> Device {
         let packed = dsn_screen();
         // dsn_device_info: has_touch at byte 18, has_buttons at 19,
-        // hint_height at 22 (see sdk/dessen_abi.h).
+        // has_psram at 21, hint_height at 22 (see sdk/dessen_abi.h).
         let mut info = [0u8; 24];
         let filled = dsn_device(&mut info) as usize;
         Device {
@@ -76,6 +81,7 @@ impl Device {
             height: (packed & 0xffff) as i32,
             has_touch: filled >= 20 && info[18] != 0,
             has_buttons: filled < 20 || info[19] != 0,
+            has_psram: filled >= 22 && info[21] != 0,
             hint_height: if filled >= 24 {
                 i32::from(u16::from_le_bytes([info[22], info[23]]))
             } else {
@@ -252,6 +258,16 @@ pub mod __dessen {
 
 pub mod system;
 
+// dessen's app-side layer, plain Rust over the calls: requests and downloads
+// (`http`), the app's own files (`files`), what the board must have (`app`)
+// and the `Error` they return. Re-exported as `system`'s calls are, so an app
+// reaches them through this crate alone.
+#[cfg(target_arch = "riscv32")]
+#[doc(no_inline)]
+pub use dessen::app;
+#[doc(no_inline)]
+pub use dessen::{Error, files, http};
+
 /// Runs `app` until its last screen finishes, then returns 0 for the app to
 /// exit with.
 ///
@@ -260,9 +276,8 @@ pub mod system;
 /// reached the panel, are followed by a quiet frame, and so on while they
 /// repaint: a screen can show "Connecting" from `update` and make the call
 /// that blocks from `tick`, which dessen would otherwise not run until the
-/// next event, and a screen following a download from `tick` can let an
-/// event's own frame act on it first. Back on the root screen finishes it,
-/// which is how a dessen app is expected to quit. An event of 0
+/// next event. Back on the root screen finishes it, which is how a dessen
+/// app is expected to quit. An event of 0
 /// also ends the loop: dessen never sends one, the host doubles do when their
 /// script runs out.
 pub fn run(installed: Installed, mut app: App) -> i32 {
@@ -271,7 +286,7 @@ pub fn run(installed: Installed, mut app: App) -> i32 {
     // stands for is built.
     loop {
         app.render();
-        dsn_refresh();
+        refresh_panel();
         if !app.load() {
             break;
         }
@@ -300,7 +315,7 @@ pub fn run(installed: Installed, mut app: App) -> i32 {
         }
         backend.set_frame(Frame::default(), 0);
         if app.render_if_dirty() {
-            dsn_refresh();
+            refresh_panel();
         }
         // After an event that repainted nothing too, or a screen that let
         // the event's frame act first would wait for the next event.
@@ -310,15 +325,41 @@ pub fn run(installed: Installed, mut app: App) -> i32 {
 }
 
 /// Quiet frames after an event or one that reached the panel, until one
-/// repaints nothing. `dsn_refresh` hands the frame to the firmware before the app runs
-/// on, so what a frame shows is on the panel before the next one blocks.
+/// repaints nothing.
+///
+/// A frame made here is owed to the panel rather than refreshed at once: on
+/// e-paper each refresh costs most of a second. The next refresh takes it
+/// along: a [`Popup`](xpui::Popup) the next frame's `tick` shows (the
+/// screen and the popup in one), or the network sign. Else it reaches the
+/// panel before a call this crate wraps blocks ([`flush`]), or once the
+/// frames settle, before the app waits. A frame answering an event is
+/// refreshed at once, so a tap shows what it selected before it acts.
 fn settle(app: &mut App) {
     while app.is_running() {
         app.tick();
         if !app.render_if_dirty() {
             break;
         }
-        dsn_refresh();
+        OWED.store(true, Ordering::Relaxed);
+    }
+    flush();
+}
+
+/// A frame [`settle`] made that has not reached the panel yet. Load and
+/// store only: a device has one thread.
+static OWED: AtomicBool = AtomicBool::new(false);
+
+/// Hands the frame to the panel, with what it owed.
+pub(crate) fn refresh_panel() {
+    OWED.store(false, Ordering::Relaxed);
+    dsn_refresh();
+}
+
+/// The frame settling owes, on the panel now: before a call that blocks,
+/// so what the screen says is shown while it runs.
+pub(crate) fn flush() {
+    if OWED.load(Ordering::Relaxed) {
+        refresh_panel();
     }
 }
 

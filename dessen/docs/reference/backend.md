@@ -56,6 +56,7 @@ let touch_only = Device {
     height: 800,
     has_touch: true,
     has_buttons: false,
+    has_psram: false,
     hint_height: 0,
 };
 let backend = testing::backend(touch_only);
@@ -87,6 +88,12 @@ Whether taps and swipes arrive.
 #### `xpui_dessen::Device::has_buttons`
 
 Whether buttons arrive.
+
+#### `xpui_dessen::Device::has_psram`
+
+Whether the board has PSRAM, for an app that keeps more when it
+has room (a manifest's `"requires"` keeps out one that cannot run
+without it).
 
 #### `xpui_dessen::Device::hint_height`
 
@@ -180,10 +187,8 @@ Paints the first frame, then for each dessen event feeds its frames and
 refreshes the panel when anything repainted. An event, and a frame that reached
 the panel, are followed by a quiet frame, and so on while they repaint: a
 screen can show "Connecting" from `update` and make the call that blocks from
-`tick`, which dessen would otherwise not run until the next event, and a screen
-following a download from `tick` can let an event's own frame act on it first.
-Back on the root screen finishes it, which is how a dessen app is expected to
-quit.
+`tick`, which dessen would otherwise not run until the next event. Back on the
+root screen finishes it, which is how a dessen app is expected to quit.
 
 **A frame runs when an event arrives, and after one that repainted.**
 `dsn_wait_event` blocks, and dessen has no timer event, so `Screen::tick` is

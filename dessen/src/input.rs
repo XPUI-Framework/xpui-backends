@@ -18,9 +18,10 @@ use dessen::{
     DSN_EV_TAP, ev_type, ev_x, ev_y,
 };
 use xpui::host::{Clock, InputSource};
-use xpui::{Key, Point, SwipeDir};
+use xpui::{Key, Point, Rect, SwipeDir};
 
 use crate::Backend;
+use crate::calls::dsn_back_button;
 
 /// The step between the held frames of a long press, in milliseconds.
 ///
@@ -190,6 +191,12 @@ impl InputSource for Backend {
     fn was_home_gesture(&self) -> bool {
         false
     }
+
+    /// `dsn_back_button`: the firmware takes a tap there as Back, also while
+    /// a call blocks, so the bar's arrow stops a download.
+    fn back_button(&self, rect: Rect) {
+        dsn_back_button(rect.x(), rect.y(), rect.width(), rect.height());
+    }
 }
 
 impl Clock for Backend {
@@ -210,6 +217,7 @@ mod tests {
             height: 800,
             has_touch: true,
             has_buttons: true,
+            has_psram: false,
             hint_height: 0,
         });
         let point = Point::new(10, 20);

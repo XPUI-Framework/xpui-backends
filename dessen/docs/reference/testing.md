@@ -16,7 +16,7 @@ It exists only off `riscv32`; on the VM, dessen answers the same calls.
 | [`reset`](#xpui_dessentestingreset) | Starts over: `device` is what the next `Device::read` sees, and the recorded calls and queued events are dropped. |
 | [`events`](#xpui_dessentestingevents) | Queues events for `dsn_wait_event`, in order. |
 | [`take_ops`](#xpui_dessentestingtake_ops) | Takes every call recorded since the last take. |
-| [`Board`](#xpui_dessentestingboard) | What the board knows beyond its screen: its books, clock and battery. |
+| [`Board`](#xpui_dessentestingboard) | What the board knows beyond its screen: its books, pictures, clock and battery. |
 | [`board`](#xpui_dessentestingboard-1) | What the board answers about its books, clock and battery until the next [`reset`]. |
 | [`glyph_width`](#xpui_dessentestingglyph_width) | The width of one glyph in `font`, as the double measures it. |
 | [`line_height`](#xpui_dessentestingline_height) | The height of a line in `font`, as the double measures it. |
@@ -32,7 +32,7 @@ use xpui_dessen::testing::{self, Op};
 use xpui_dessen::Device;
 
 let _guard = testing::lock();
-let device = Device { width: 480, height: 800, has_touch: true, has_buttons: true, hint_height: 0 };
+let device = Device { width: 480, height: 800, has_touch: true, has_buttons: true, has_psram: false, hint_height: 0 };
 testing::reset(device);
 let backend = testing::backend(device);
 let font = backend.font(FontRole::Ui);
@@ -80,7 +80,11 @@ pub enum Op
 
 #### `xpui_dessen::testing::Op::Image`
 
-`dsn_image_draw`: the path, x, y, the box's width and height, flags.
+dessen's `image::draw`: the path, and x, y, where the picture's top-left corner goes.
+
+#### `xpui_dessen::testing::Op::BackButton`
+
+`dsn_back_button`: x, y, width, height; a width of 0 is none.
 
 #### `xpui_dessen::testing::Op::Refresh`
 
@@ -157,7 +161,7 @@ pub fn take_ops() -> Vec<Op>
 
 ## `xpui_dessen::testing::Board`
 
-What the board knows beyond its screen: its books, clock and battery.
+What the board knows beyond its screen: its books, pictures, clock and battery.
 
 ```text
 pub struct Board
@@ -179,7 +183,7 @@ What `dsn_book_cover` writes: `{u16 width, u16 height}` then the bits; empty is 
 
 #### `xpui_dessen::testing::Board::image`
 
-The size `dsn_image_draw` answers it drew any file at, width and height; `None` is no file.
+The width and height of the 1-bit BMP every path holds, as its header gives them to `dsn_fs_read_at` and dessen's `image::draw` draws it; `None` is no file. A width of 0 is no BMP, past 4,096 one too wide.
 
 #### `xpui_dessen::testing::Board::clock`
 

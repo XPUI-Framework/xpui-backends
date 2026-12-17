@@ -12,6 +12,7 @@ const BUTTONS_ONLY: Device = Device {
     height: 800,
     has_touch: false,
     has_buttons: true,
+    has_psram: false,
     hint_height: 40,
 };
 

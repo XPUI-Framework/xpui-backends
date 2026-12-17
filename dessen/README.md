@@ -56,23 +56,24 @@ backend and runs the app, so the app itself needs no `unsafe` and can carry
 
 A dessen app is `no_std` and `no_main`, sets aside a heap with
 `xpui_dessen::heap!(SIZE)` and its stack with `xpui_dessen::stack!(SIZE)`, and
-builds for `riscv32imc-unknown-none-elf` with
+builds for `riscv32im-unknown-none-elf` with
 `-C link-arg=-Tdessen.ld`; dessen's `docs/writing-apps.md` has the whole recipe.
 Off the VM, the calls go to the recording doubles in `testing`, which is how
 this README's example runs as a doctest.
 
 ## Requirements
 
-Apps build for `riscv32imc-unknown-none-elf`: the dessen VM decodes compressed
-instructions, which make an app about a quarter smaller. It still runs a
-`riscv32im-unknown-none-elf` build. The repository's `rust-toolchain.toml`
+Apps build for `riscv32im-unknown-none-elf`, which every dessen VM runs. A
+`riscv32imc-unknown-none-elf` build is about a quarter smaller, but only a VM
+built with compressed instructions (`DVM_RVC=1`) runs it; a device's, by
+default, refuses it. The repository's `rust-toolchain.toml`
 installs both targets. Tests and doctests run on the host, against the doubles.
 
 ## Checking it
 
 The gate is the repository's; run `./build-and-test.sh` from the root. It
-lints this crate for the host, `riscv32imc-unknown-none-elf` and
-`riscv32im-unknown-none-elf`, and runs its
+lints this crate for the host, `riscv32im-unknown-none-elf` and
+`riscv32imc-unknown-none-elf`, and runs its
 tests against the doubles.
 
 ## Where next

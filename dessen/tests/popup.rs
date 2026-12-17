@@ -13,6 +13,7 @@ const PORTRAIT: Device = Device {
     height: 800,
     has_touch: true,
     has_buttons: true,
+    has_psram: false,
     hint_height: 0,
 };
 

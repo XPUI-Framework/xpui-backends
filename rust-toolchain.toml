@@ -13,8 +13,8 @@
 channel = "1.97.1"
 components = ["rustfmt", "clippy"]
 
-# The ESP32-C3 and the dessen VM (`riscv32imc`: a dessen app builds for it),
-# the RP2040's Cortex-M0+, and `riscv32im`, which the dessen VM still runs.
+# The ESP32-C3 (`riscv32imc`, which a dessen VM built with `DVM_RVC=1` runs
+# too), the RP2040's Cortex-M0+, and `riscv32im`, what a dessen app builds for.
 # Listing them here means rustup installs all three on the first cargo call,
 # so a new contributor does not need to know the triples.
 targets = ["riscv32imc-unknown-none-elf", "thumbv6m-none-eabi", "riscv32im-unknown-none-elf"]
