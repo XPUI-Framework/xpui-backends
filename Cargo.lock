@@ -56,7 +56,7 @@ checksum = "790eea4361631c5e7d22598ecd5723ff611904e3344ce8720784c93e3d83d40b"
 [[package]]
 name = "dessen"
 version = "0.1.0"
-source = "git+https://github.com/Free-Ink/dessen?branch=improvements-on-sdk#6adc37614894d80db00fb86bcebf58b3a02bcaa6"
+source = "git+https://github.com/Free-Ink/dessen?branch=improvements-on-sdk#dfecd9e5f19e38d92354bb3b204b5f64cbbf9818"
 
 [[package]]
 name = "embedded-graphics"
@@ -165,7 +165,7 @@ dependencies = [
 [[package]]
 name = "xpui"
 version = "0.2.0"
-source = "git+https://github.com/XPUI-Framework/xpui-framework?branch=main#2e3040259a79de94d69fa570cc2729c690feb3d7"
+source = "git+https://github.com/XPUI-Framework/xpui-framework?branch=main#bbf706e353a9597f1442e77cf45ac07936df4861"
 
 [[package]]
 name = "xpui-abi-check"
@@ -174,7 +174,7 @@ version = "0.2.0"
 [[package]]
 name = "xpui-chrome"
 version = "0.2.0"
-source = "git+https://github.com/XPUI-Framework/xpui-chrome?branch=main#0b7ce482b1be3d5bcdb2100cbbae7f9bcceabe9f"
+source = "git+https://github.com/XPUI-Framework/xpui-chrome?branch=main#e7d7adfdf1049815c78e8fcdc50bf6e5be8baa4f"
 dependencies = [
  "xpui",
 ]
